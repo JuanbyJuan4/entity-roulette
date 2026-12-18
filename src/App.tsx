@@ -197,7 +197,8 @@ export default function App() {
           tag === 'INPUT' ||
           tag === 'TEXTAREA' ||
           tag === 'SELECT' ||
-          target.isContentEditable
+          target.isContentEditable ||
+          target.closest('button') !== null
         ) {
           return;
         }

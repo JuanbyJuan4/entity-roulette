@@ -231,6 +231,27 @@ describe('App', () => {
     expect(spinCalls(fetchMock)).toHaveLength(1);
   });
 
+  it('no gira con la barra espaciadora cuando el foco está en un botón del panel', async () => {
+    const fetchMock = mockFetch();
+    render(<App />);
+    await screen.findByRole('button', { name: 'GIRAR' });
+
+    const removeButton = screen.getByRole('button', { name: 'Quitar The Shape' });
+    removeButton.focus();
+    fireEvent.keyDown(removeButton, { code: 'Space' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Restaurar lista' }), {
+      code: 'Space',
+    });
+    fireEvent.keyDown(document.getElementById('copy-overlay-btn') as HTMLButtonElement, {
+      code: 'Space',
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(spinCalls(fetchMock)).toHaveLength(0);
+  });
+
   it('con 0 killers deshabilita el botón y muestra mensaje; con 1 killer lo habilita', async () => {
     mockFetch({
       snapshot: { ...BASE_SNAPSHOT, killers: [] },
