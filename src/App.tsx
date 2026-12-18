@@ -373,6 +373,7 @@ export default function App() {
       </div>
       {!overlay ? (
         <>
+          <h1 className="app-title">Entity Roulette</h1>
           <div className="controls">
             <button
               id="spin-btn"

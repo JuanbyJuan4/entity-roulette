@@ -222,6 +222,7 @@ describe('App', () => {
     await screen.findByTestId('reel');
     await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith('The Shape'));
     expect(reelSpies.spinTo).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { level: 1, name: 'Entity Roulette' })).toBeTruthy();
 
     const result = document.getElementById('result');
     expect(result?.textContent).toContain('The Shape');
@@ -601,6 +602,7 @@ describe('App', () => {
     expect(document.getElementById('panel')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Girar' })).toBeNull();
     expect(document.getElementById('pool-count')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Entity Roulette' })).toBeNull();
     expect(screen.queryByText('Cargando…')).toBeNull();
     const result = document.getElementById('result');
     expect(result?.textContent).toContain('The Shape');
