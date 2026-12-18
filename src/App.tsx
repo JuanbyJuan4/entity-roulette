@@ -373,7 +373,12 @@ export default function App() {
       </div>
       {!overlay ? (
         <>
-          <h1 className="app-title">Entity Roulette</h1>
+          <header className="app-brand">
+            <h1 className="app-title">Entity Roulette</h1>
+            {snapshot.appVersion ? (
+              <span className="app-brand-version">v{snapshot.appVersion}</span>
+            ) : null}
+          </header>
           <div className="controls">
             <button
               id="spin-btn"
