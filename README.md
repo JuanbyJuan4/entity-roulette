@@ -1,116 +1,68 @@
 # Entity Roulette
 
-Reel animado tipo apertura de caja (lootbox) para elegir un killer aleatorio de Dead by Daylight en streams, que muestra la foto y el nombre de cada killer. Funciona como app de escritorio (Electron) y como app web local, con una lista de killers obtenida automáticamente, editable y persistente, y un overlay transparente usable como fuente de navegador en OBS.
+Reel animado tipo apertura de caja (lootbox) para elegir un killer aleatorio de Dead by Daylight en streams. Muestra la foto y el nombre de cada killer, y se integra con OBS como un overlay transparente.
 
-## Requisitos
+## Descarga e instalación
 
-- Windows x64
-- Node.js >= 22
-- npm
+- Requisitos: **Windows x64**. No necesitas instalar nada más.
+- Descarga el instalador desde la [última Release](https://github.com/JuanbyJuan4/entity-roulette/releases/latest): archivo `Entity-Roulette-Setup-<versión>.exe`.
+- Ejecuta el instalador y sigue los pasos. El instalador no está firmado, así que Windows SmartScreen puede mostrar un aviso; elige **Más información → Ejecutar de todas formas** si confías en el origen.
+- Abre **Entity Roulette** desde el menú Inicio.
 
-## Instalación
+### Actualizaciones automáticas
 
-```bash
-npm install
-```
+La app busca versiones nuevas en las [Releases de GitHub](https://github.com/JuanbyJuan4/entity-roulette/releases) al abrirse y cada 4 horas. Si encuentra una, la descarga en segundo plano y muestra un aviso con el botón **Reiniciar y actualizar**. Si no lo pulsas, la versión nueva se instala al cerrar la app. Tus ajustes y tu lista de killers se conservan. La versión instalada aparece en **Ajustes**.
 
-Si npm bloquea el script de instalación de Electron (política `allowScripts` de npm 12), aprueba y reconstruye Electron:
+## Cómo se usa
 
-```bash
-npm install-scripts approve electron
-npm rebuild electron
-```
+1. Pulsa **Girar** o la **barra espaciadora**.
+2. El reel recorre las tarjetas con la foto y el nombre de los killers, frena y se detiene en el elegido.
+3. El resultado muestra la **foto grande y el nombre** del killer.
 
-## Scripts
+La lista de killers se actualiza automáticamente al abrir la app si hay conexión a internet. Si no hay conexión, se usa la última lista guardada o la lista incluida con la app. Tus cambios y ajustes se guardan y se conservan entre sesiones y actualizaciones. Si un killer nuevo todavía no tiene retrato, se muestra con sus iniciales.
 
-| Comando | Descripción |
-| --- | --- |
-| `npm run dev` | Servidor de desarrollo Vite en `http://127.0.0.1:5173` (incluye `/api/*`). |
-| `npm run dev:electron` | Abre la ventana de Electron cargando la UI desde el servidor de desarrollo Vite. |
-| `npm start` | Compila la UI y el proceso principal, y abre la app de escritorio. |
-| `npm run build` | Compila la UI (`vite build`) y el proceso principal (`esbuild`). |
-| `npm run build:node` | Compila solo el proceso principal de Electron (paso interno del build). |
-| `npm run typecheck` | Comprobación de tipos TypeScript. |
-| `npm test` | Ejecuta las pruebas con Vitest. |
-| `npm run fetch:killers` | Actualiza `data/killers.json` desde `dbd.tricky.lol` (admite `--dry-run` y `--from <archivo>`). |
-| `npm run fetch:portraits` | Descarga los retratos de los killers desde la wiki y actualiza `public/portraits/index.json`; reanuda si se corta. |
-| `npm run dist` | Genera el instalador NSIS para Windows x64 en `release/`. |
-| `npm run release` | Genera el instalador y lo publica como Release en GitHub (necesita `GH_TOKEN`). |
+### Menú Ajustes
 
-## Uso
+Con el botón **Ajustes** (arriba a la derecha) puedes configurar:
 
-1. Abre la app con `npm start` (o el instalador generado).
-2. La ventana carga la interfaz servida por el servidor local en `http://127.0.0.1:5173/` (o el siguiente puerto libre entre 5173 y 5183).
-3. Pulsa **Girar** (o la barra espaciadora) para elegir un killer aleatorio. Cada giro recorre al menos 50 tarjetas hacia adelante antes de frenar en el ganador. El reel recorre las tarjetas con la foto y el nombre de cada killer, y el resultado muestra solo la foto grande y el nombre del ganador. Los giros se sincronizan con el overlay mediante SSE.
-4. Con el botón **Ajustes** (arriba a la derecha) abres el menú, donde puedes:
-   - Elegir cuánto tiempo se ve el ganador en OBS (5, 10, 20 o 30 segundos, o siempre).
-   - Ajustar el volumen de los sonidos del overlay (0 = silencio) y oírlo con **Probar**.
-   - Cambiar la duración del giro (de 2 a 15 segundos).
-   - Sacar o volver a meter killers tocando su retrato, buscar por nombre, añadir killers personalizados y restaurar la lista original.
-   - Copiar la URL del overlay.
+- **Overlay de OBS**
+  - **Tiempo visible del ganador:** 5, 10, 20, 30 segundos o **Siempre** (10 s por defecto). Con **Siempre**, el ganador se queda en pantalla hasta el siguiente giro.
+  - **Volumen de los sonidos:** de 0 % (silencio) a 100 %. El botón **Probar** reproduce un giro de muestra con el sonido del ganador.
+  - **URL del overlay:** tiénela a mano para copiarla en OBS con el botón **Copiar**.
+- **Giro**
+  - **Duración del giro:** entre 2 y 15 segundos, con los botones − y +.
+- **Killers**
+  - Toca el retrato de un killer para sacarlo de la ruleta o volver a meterlo.
+  - Usa **Buscar killer** para encontrarlo por nombre.
+  - Añade un killer personalizado escribiendo su nombre y pulsando **Agregar**. Los personalizados se pueden borrar con la ×.
+  - **Restaurar lista original** deshace tus cambios y vuelve a la lista completa.
+  - La app indica si la lista es la oficial actualizada, la última lista guardada (sin conexión) o la lista incluida con la app.
+- Al final del menú aparece la **versión instalada**.
 
-El estado se guarda en `state.json` dentro de la carpeta de datos de usuario de Electron (`userData`), por lo que las ediciones y la última lista remota sobreviven al cierre y se mantienen aunque cambie el puerto. En desarrollo (`npm run dev`) el estado se guarda en `.dev-state/state.json`.
+Si dejas la ruleta sin ningún killer, **Girar** se desactiva hasta que vuelvas a activar alguno desde **Ajustes**.
 
-### Overlay para OBS
+## Overlay para OBS
 
-1. Abre la app.
-2. Copia la URL del overlay que muestra el panel (o usa `http://127.0.0.1:5173/?overlay=1`).
-3. En OBS añade una fuente **Navegador** con esa URL.
-4. Usa un tamaño de por ejemplo 500×500, marca **Fondo transparente** y activa **Actualizar cuando esté activa**.
+1. Abre **Entity Roulette**.
+2. Abre **Ajustes** y pulsa **Copiar** junto a la URL del overlay (también puedes usar `http://127.0.0.1:5173/?overlay=1`).
+3. En OBS añade una fuente **Navegador** y pega la URL.
+4. Ajusta el tamaño de la fuente a tu gusto; por ejemplo, **800 × 600**.
+5. Marca **Fondo transparente** y activa **Actualizar cuando esté activa**.
+6. Opcional: activa **Controlar audio mediante OBS** en las propiedades de la fuente para que los sonidos aparezcan en el mezclador de audio de OBS.
 
-El overlay muestra únicamente el reel y el resultado, sin panel, botones ni fondo, con `html`/`body` transparentes. En reposo no muestra nada: aparece al empezar un giro, con el reel fijo arriba y el ganador debajo, y se oculta cuando pasa el tiempo visible elegido en **Ajustes** (10 segundos por defecto). Con la opción **Siempre**, el ganador se queda en pantalla hasta el siguiente giro.
+El overlay no muestra nada en reposo: al empezar un giro aparece el reel y, debajo, el ganador con su foto y su nombre. Se oculta cuando pasa el tiempo visible que hayas elegido en **Ajustes** (o permanece hasta el siguiente giro con la opción **Siempre**). No muestra panel, botones ni fondo.
 
-El overlay tiene sonido, siempre el mismo: una música de ambiente de terror que entra con un fundido al empezar el giro y se apaga en su último tramo, y un golpe musical de unos 4 segundos al revelar al ganador. No hay sonido por tarjeta y los sonidos no se pueden cambiar desde la app; están en `public/sounds/` (`giro.wav` y `ganador.wav`). Son recortes de «Creepy» de TokyoGeisha (CC0) y «Haunted Woods (Horror Drone)» de Michael Klier (CC-BY-SA 3.0), ambos de OpenGameArt; los créditos completos están en `public/sounds/CREDITOS.md`. El nombre del ganador, los nombres de las tarjetas del reel y el botón **Girar** usan la fuente Pirata One, de Rodrigo Fuenzalida y Nicolás Massi, con licencia SIL Open Font License 1.1 (`public/fonts/PirataOne-OFL.txt`). **Probar** reproduce un giro de muestra completo. Suenan solo en el overlay, no en la ventana de la app, para que no se oigan dos veces en el stream. Para mezclarlos en OBS, marca **Controlar audio mediante OBS** en las propiedades de la fuente Navegador; aparecerá en el mezclador de audio como una fuente más. Se abre sin token, por lo que la URL es estable. En el overlay se puede girar haciendo clic en el reel o pulsando la barra espaciadora. Si el puerto 5173 estaba ocupado y la app usa otro, utiliza la URL exacta que muestra la app. El overlay requiere que la app esté abierta.
+- **Girar desde el overlay:** haz clic en el reel o pulsa la barra espaciadora.
+- **Sonidos:** el overlay reproduce una música de ambiente de terror con un fundido al empezar el giro y un golpe musical al revelar al ganador. Suenan solo en el overlay (no en la ventana de la app) y su volumen se ajusta en **Ajustes**.
+- **URL:** usa la URL exacta que muestra **Ajustes**. Si el puerto 5173 está ocupado, la app usa otro y la URL cambia. La URL es estable y no necesita token.
+- El overlay requiere que la app esté abierta.
 
-## Retratos de killers
+## Créditos y aviso
 
-Los retratos se empaquetan en `public/portraits/` junto con `public/portraits/index.json`, por lo que se sirven localmente y la app funciona sin conexión sin pedir imágenes a la red en tiempo de ejecución. Si un killer nuevo todavía no tiene retrato, su tarjeta y el resultado muestran un placeholder con sus iniciales hasta que ejecutes `npm run fetch:portraits` para descargar los retratos disponibles y actualizar el índice.
+Este es un proyecto fan sin afiliación con Behaviour Interactive. Dead by Daylight y sus nombres e imágenes pertenecen a sus respectivos dueños.
 
-Los retratos son assets de Dead by Daylight Wiki (`deadbydaylight.wiki.gg`) y del juego, incluidos para uso offline. Este es un proyecto fan sin afiliación con Behaviour Interactive. Crédito a [Dead by Daylight Wiki](https://deadbydaylight.wiki.gg).
+- Retratos de killers: [Dead by Daylight Wiki](https://deadbydaylight.wiki.gg) y el juego, incluidos en la app para usarlos sin conexión.
+- Sonidos: «Creepy» de TokyoGeisha (CC0) y «Haunted Woods (Horror Drone)» de Michael Klier (CC-BY-SA 3.0), de OpenGameArt. Créditos completos en `public/sounds/CREDITOS.md`.
+- Fuente Pirata One, de Rodrigo Fuenzalida y Nicolás Massi, con licencia SIL Open Font License 1.1 (`public/fonts/PirataOne-OFL.txt`).
 
-## Lista automática y ediciones
-
-La lista efectiva se calcula como `(remota ∪ personalizados) − quitados`, normalizando los nombres con `trim().toLowerCase()`.
-
-Orden de resolución de la lista:
-
-1. **Remota:** se consulta `https://dbd.tricky.lol/api/characters` en segundo plano. La UI pinta de inmediato con la última lista guardada o la semilla y se actualiza sola si la API responde. Una respuesta inválida (menos de 20 killers) nunca reemplaza una lista válida.
-2. **Última lista guardada:** si la API falla o no hay red, se usa la última lista remota válida persistida en `state.json`.
-3. **Semilla:** si no hay lista guardada, se usa `data/killers.json`.
-
-Las ediciones (añadir/quitar/restaurar) y los ajustes del menú se aplican sobre esa lista y se persisten en `state.json`.
-
-### Nota de bootstrap
-
-Si `data/killers.json` se escribió a mano, ejecuta `npm run fetch:killers` con conexión para regenerarla desde la fuente oficial. El script valida que haya al menos 20 killers y no toca el archivo si falla.
-
-## Instalador
-
-```bash
-npm run dist
-```
-
-Genera un instalador NSIS para Windows x64 en `release/` (por ejemplo `release/Entity Roulette Setup 1.0.1.exe`). El instalador no está firmado, por lo que Windows SmartScreen puede mostrar un aviso; elige **Más información → Ejecutar de todas formas** si confías en el origen.
-
-## Actualizaciones automáticas
-
-La app instalada busca versiones nuevas en las [Releases de GitHub](https://github.com/JuanbyJuan4/entity-roulette/releases) al abrirse y cada 4 horas. Si encuentra una, la descarga en segundo plano y muestra un aviso con el botón **Reiniciar y actualizar**. Si no se pulsa, la versión nueva se instala al cerrar la app. Los ajustes y la lista de killers de cada persona se conservan. Las actualizaciones solo funcionan con el repositorio público; al desarrollar (`npm start`, `npm run dev`) no se busca nada. La versión instalada aparece al final del menú **Ajustes**.
-
-Para publicar una versión nueva:
-
-1. Sube el número de `version` en `package.json` (por ejemplo, de `1.0.0` a `1.1.0`). Las apps instaladas solo se actualizan si la versión publicada es mayor que la suya.
-2. Crea un token de GitHub con permiso de escritura sobre el contenido de este repositorio (un *fine-grained token* con **Contents: Read and write** basta) y guárdalo solo en la terminal, nunca en el proyecto:
-
-   ```powershell
-   $env:GH_TOKEN = "<tu token>"
-   ```
-
-3. Publica:
-
-   ```bash
-   npm run release
-   ```
-
-   El comando compila, genera el instalador y crea la Release `v1.1.0` en GitHub con el instalador, su `.blockmap` y `latest.yml`, que es el archivo que leen las apps instaladas para saber si hay una versión nueva.
-
-Para compartir la app con alguien por primera vez, pásale el enlace a la [última Release](https://github.com/JuanbyJuan4/entity-roulette/releases/latest) y que descargue el archivo `Entity-Roulette-Setup-<versión>.exe`. A partir de ahí se actualiza sola.
+¿Encontraste un problema o tienes una sugerencia? Abre un [issue](https://github.com/JuanbyJuan4/entity-roulette/issues) en el repositorio.
