@@ -35,7 +35,7 @@ export function buildSlotReels(
 
   const cycles = Math.max(2, Math.ceil(12 / n));
   const spinCycles = Math.ceil((SLOT_MIN_TRAVEL + n + 4) / n);
-  const targetCycle = cycles - 2;
+  const targetCycle = Math.max(1, cycles - 2);
   const normalized = ((winnerIndex % n) + n) % n;
   const restSlot = targetCycle * n + normalized;
 

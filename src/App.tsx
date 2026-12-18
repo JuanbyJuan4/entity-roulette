@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DEFAULT_DESIGN } from '../shared/settings';
 import type { AppSnapshot, Settings, SpinDesign, SpinEvent } from '../shared/types';
 import {
@@ -205,7 +205,7 @@ export default function App() {
     if (!spinning && !spinningRef.current) setActiveDesign(desiredDesign);
   }, [desiredDesign, spinning]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!snapshot || spinning || spinningRef.current) return;
     if (reelKillers.length === 0) {
       reelRef.current?.centerOn(null);

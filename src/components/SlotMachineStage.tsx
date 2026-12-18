@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -51,6 +52,29 @@ function sameKillers(a: string[], b: string[]): boolean {
   }
   return true;
 }
+
+interface SlotCellsProps {
+  cells: SlotCell[];
+  portraits: Record<string, string>;
+}
+
+const SlotCells = memo(function SlotCells({
+  cells,
+  portraits,
+}: SlotCellsProps): ReactElement {
+  return (
+    <>
+      {cells.map((cell) => (
+        <div key={cell.key} className="slot-cell">
+          <KillerCard
+            name={cell.killer}
+            image={portraitFor(portraits, cell.killer)}
+          />
+        </div>
+      ))}
+    </>
+  );
+});
 
 function cellsForSpin(
   layout: SlotReelLayout,
@@ -311,14 +335,7 @@ export const SlotMachineStage: ForwardRefExoticComponent<
                 className="slot-strip"
                 style={{ transform: `translateY(${offset}px)` }}
               >
-                {cells.map((cell) => (
-                  <div key={cell.key} className="slot-cell">
-                    <KillerCard
-                      name={cell.killer}
-                      image={portraitFor(portraits, cell.killer)}
-                    />
-                  </div>
-                ))}
+                <SlotCells cells={cells} portraits={portraits} />
               </div>
             </div>
           );

@@ -3,6 +3,7 @@ import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SlotMachineStage } from '../src/components/SlotMachineStage';
+import { portraitFor } from '../src/reel';
 import {
   buildSlotReels,
   SLOT_CELL_GAP,
@@ -20,6 +21,11 @@ const PORTRAITS: Record<string, string> = {
   'the shape': '/portraits/the-shape.png',
 };
 const VIEWPORT_HEIGHT = 180;
+
+vi.mock('../src/reel', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/reel')>();
+  return { ...actual, portraitFor: vi.fn(actual.portraitFor) };
+});
 
 function installFakeRaf() {
   let now = 0;
@@ -374,6 +380,31 @@ describe('SlotMachineStage', () => {
 
     expect(done).toHaveBeenCalledTimes(1);
     expect(container.querySelectorAll('.is-winner').length).toBe(0);
+  });
+
+  it('durante el giro no vuelve a renderizar las celdas de los carriles en cada fotograma', () => {
+    const { flush } = installFakeRaf();
+    const ref = createRef<SpinStageHandle>();
+    const longKillers = Array.from({ length: 45 }, (_, index) => `Killer ${index}`);
+    const { container } = render(
+      <SlotMachineStage ref={ref} killers={longKillers} portraits={{}} />,
+    );
+    const cellsBefore = [...container.querySelectorAll<HTMLElement>('.slot-cell')];
+    expect(cellsBefore.length).toBe(
+      3 * buildSlotReels(longKillers, 0, VIEWPORT_HEIGHT).cells.length,
+    );
+    act(() => ref.current?.spinTo('Killer 2', 4000, () => {}));
+    vi.mocked(portraitFor).mockClear();
+    act(() => flush(1000, 500));
+
+    expect(vi.mocked(portraitFor)).not.toHaveBeenCalled();
+    const cellsAfter = [...container.querySelectorAll<HTMLElement>('.slot-cell')];
+    expect(cellsAfter.length).toBe(cellsBefore.length);
+    expect(cellsAfter[0]).toBe(cellsBefore[0]);
+    expect(cellsAfter.at(-1)).toBe(cellsBefore.at(-1));
+    const offsets = stripOffsets(container);
+    expect(offsets.length).toBe(3);
+    expect(offsets.some((offset) => offset !== offsets[0])).toBe(true);
   });
 
   it('sin retrato muestra el placeholder de iniciales en la celda central', () => {

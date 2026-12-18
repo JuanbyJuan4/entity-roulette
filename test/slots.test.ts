@@ -60,12 +60,14 @@ describe('slots helpers', () => {
       const cycles = Math.max(2, Math.ceil(12 / n));
       const spinCycles = Math.ceil((SLOT_MIN_TRAVEL + n + 4) / n);
       const normalized = ((winnerIndex % n) + n) % n;
-      const targetCycle = cycles - 2;
+      const targetCycle = Math.max(1, cycles - 2);
 
       const layout = buildSlotReels(killers, winnerIndex, viewportHeight);
 
       expect(layout.cells.length).toBe((cycles + spinCycles) * n);
       expect(layout.restSlot).toBe(targetCycle * n + normalized);
+      expect(layout.restSlot).toBeGreaterThanOrEqual(1);
+      expect(layout.cells.length).toBeGreaterThan(layout.restSlot + 1);
       expect(layout.cells[layout.restSlot].killer).toBe(killers[normalized]);
       expect(layout.restOffset).toBe(slotOffsetForCell(layout.restSlot, viewportHeight));
       expect(layout.cells.every((cell, index) => cell.slot === index)).toBe(true);
