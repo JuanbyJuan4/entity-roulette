@@ -1,1 +1,113 @@
-/* Estilos mínimos iniciales */
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #111;
+  color: #f5f5f5;
+  font-family: system-ui, sans-serif;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+
+canvas {
+  width: min(70vmin, 560px);
+  aspect-ratio: 1;
+  display: block;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#spin-btn {
+  font-family: inherit;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 0.8rem 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: #c0392b;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+#spin-btn:hover:not(:disabled) {
+  background: #e04a39;
+}
+
+#spin-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#result {
+  font-size: clamp(2rem, 6vw, 4.5rem);
+  font-weight: 700;
+  text-align: center;
+  min-height: 1.2em;
+}
+
+#pool-count {
+  color: #9e9e9e;
+  font-size: 0.95rem;
+}
+
+.error {
+  color: #ff6b6b;
+  background: rgba(192, 57, 43, 0.15);
+  border: 1px solid rgba(255, 107, 107, 0.4);
+  border-radius: 8px;
+  padding: 0.6rem 1rem;
+}
+
+.status {
+  font-size: 1.25rem;
+  color: #9e9e9e;
+}
+
+html.overlay,
+html.overlay body,
+html.overlay #root {
+  background: transparent !important;
+}
+
+html.overlay body {
+  overflow: hidden;
+}
+
+html.overlay .app {
+  background: transparent;
+}
+
+html.overlay #spin-btn,
+html.overlay #pool-count {
+  display: none;
+}
