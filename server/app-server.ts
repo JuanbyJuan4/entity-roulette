@@ -15,6 +15,8 @@ export interface AppServerOptions {
   now?: () => Date;
   random?: () => number;
   createId?: () => string;
+  appVersion?: string;
+  installUpdate?: () => void;
 }
 
 export interface AppServer {
@@ -39,7 +41,7 @@ export async function createAppServer(options: AppServerOptions): Promise<AppSer
   const service = createKillerService(options);
   await service.init();
 
-  const apiHandler = createApiHandler(service);
+  const apiHandler = createApiHandler(service, { installUpdate: options.installUpdate });
   const staticHandler = createStaticHandler(options.distDir);
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {

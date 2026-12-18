@@ -2,9 +2,11 @@ import path from 'node:path';
 import { app, BrowserWindow, dialog } from 'electron';
 import { createAppServer, type AppServer } from '../server/app-server';
 import { listenWithFallback } from '../server/port';
+import { startAutoUpdates, type AutoUpdates } from './updater';
 
 let mainWindow: BrowserWindow | null = null;
 let appServer: AppServer | null = null;
+let updates: AutoUpdates | null = null;
 
 function focusExistingWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -51,6 +53,8 @@ if (!app.requestSingleInstanceLock()) {
             distDir: path.join(root, 'dist'),
             seedPath: path.join(root, 'data', 'killers.json'),
             stateFile: path.join(app.getPath('userData'), 'state.json'),
+            appVersion: app.getVersion(),
+            installUpdate: () => updates?.install(),
           });
 
           try {
@@ -85,6 +89,12 @@ if (!app.requestSingleInstanceLock()) {
         });
 
         await mainWindow.loadURL(url);
+
+        // Solo la app instalada se actualiza; al desarrollar no hay Releases que mirar.
+        if (app.isPackaged && appServer) {
+          const server = appServer;
+          updates = startAutoUpdates((version) => server.service.setUpdateReady(version));
+        }
       } catch (error) {
         const detail = error instanceof Error && error.message ? `: ${error.message}` : '';
         dialog.showErrorBox(

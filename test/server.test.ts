@@ -69,6 +69,8 @@ async function startServer(overrides: StartOptions = {}): Promise<Harness> {
     now: overrides.now,
     random: overrides.random,
     createId: overrides.createId,
+    appVersion: overrides.appVersion,
+    installUpdate: overrides.installUpdate,
   });
   openServers.push(appServer);
 
@@ -455,6 +457,41 @@ describe('servidor HTTP', () => {
     const final = await httpJson(`${baseUrl}/api/killers`);
     expect((final.body as AppSnapshot).source).toBe('seed');
     expect((final.body as AppSnapshot).killers).toEqual(SEED_KILLERS);
+  });
+
+  it('actualizaciones: versión en el estado e instalación solo si hay una lista', async () => {
+    const installUpdate = vi.fn();
+    const { baseUrl, appServer } = await startServer({ appVersion: '1.2.3', installUpdate });
+
+    const state = await httpJson(`${baseUrl}/api/state`);
+    expect(state.body).toMatchObject({ appVersion: '1.2.3' });
+    expect(state.body).not.toHaveProperty('updateReady');
+
+    const early = await postJson(`${baseUrl}/api/update/install`);
+    expect(early.status).toBe(404);
+
+    appServer.service.setUpdateReady('1.3.0');
+    expect(appServer.service.getSnapshot().updateReady).toBe('1.3.0');
+
+    const wrongMethod = await httpJson(`${baseUrl}/api/update/install`);
+    expect(wrongMethod.status).toBe(405);
+
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const ok = await postJson(`${baseUrl}/api/update/install`);
+      expect(ok.status).toBe(202);
+      expect(installUpdate).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(300);
+      expect(installUpdate).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('actualizaciones: sin instalador configurado la ruta responde 404', async () => {
+    const { baseUrl, appServer } = await startServer();
+    appServer.service.setUpdateReady('9.9.9');
+    expect((await postJson(`${baseUrl}/api/update/install`)).status).toBe(404);
   });
 
   it('restore y ajustes por HTTP, con validación', async () => {

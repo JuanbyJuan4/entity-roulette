@@ -368,6 +368,9 @@ export function SettingsMenu(props: SettingsMenuProps): ReactElement | null {
               {error}
             </div>
           ) : null}
+          {snapshot.appVersion ? (
+            <p className="hint app-version">Versión {snapshot.appVersion}</p>
+          ) : null}
         </div>
       </aside>
     </div>

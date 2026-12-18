@@ -35,6 +35,7 @@ npm rebuild electron
 | `npm run fetch:killers` | Actualiza `data/killers.json` desde `dbd.tricky.lol` (admite `--dry-run` y `--from <archivo>`). |
 | `npm run fetch:portraits` | Descarga los retratos de los killers desde la wiki y actualiza `public/portraits/index.json`; reanuda si se corta. |
 | `npm run dist` | Genera el instalador NSIS para Windows x64 en `release/`. |
+| `npm run release` | Genera el instalador y lo publica como Release en GitHub (necesita `GH_TOKEN`). |
 
 ## Uso
 
@@ -90,3 +91,26 @@ npm run dist
 ```
 
 Genera un instalador NSIS para Windows x64 en `release/` (por ejemplo `release/Ruleta DBD Setup 1.0.0.exe`). El instalador no está firmado, por lo que Windows SmartScreen puede mostrar un aviso; elige **Más información → Ejecutar de todas formas** si confías en el origen.
+
+## Actualizaciones automáticas
+
+La app instalada busca versiones nuevas en las [Releases de GitHub](https://github.com/JuanbyJuan4/ruleta-dbd/releases) al abrirse y cada 4 horas. Si encuentra una, la descarga en segundo plano y muestra un aviso con el botón **Reiniciar y actualizar**. Si no se pulsa, la versión nueva se instala al cerrar la app. Los ajustes y la lista de killers de cada persona se conservan. Las actualizaciones solo funcionan con el repositorio público; al desarrollar (`npm start`, `npm run dev`) no se busca nada. La versión instalada aparece al final del menú **Ajustes**.
+
+Para publicar una versión nueva:
+
+1. Sube el número de `version` en `package.json` (por ejemplo, de `1.0.0` a `1.1.0`). Las apps instaladas solo se actualizan si la versión publicada es mayor que la suya.
+2. Crea un token de GitHub con permiso de escritura sobre el contenido de este repositorio (un *fine-grained token* con **Contents: Read and write** basta) y guárdalo solo en la terminal, nunca en el proyecto:
+
+   ```powershell
+   $env:GH_TOKEN = "<tu token>"
+   ```
+
+3. Publica:
+
+   ```bash
+   npm run release
+   ```
+
+   El comando compila, genera el instalador y crea la Release `v1.1.0` en GitHub con el instalador, su `.blockmap` y `latest.yml`, que es el archivo que leen las apps instaladas para saber si hay una versión nueva.
+
+Para compartir la app con alguien por primera vez, pásale el enlace a la [última Release](https://github.com/JuanbyJuan4/ruleta-dbd/releases/latest) y que descargue el archivo `Ruleta-DBD-Setup-<versión>.exe`. A partir de ahí se actualiza sola.

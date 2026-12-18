@@ -197,8 +197,14 @@ function handleEvents(
   res.on('close', cleanup);
 }
 
+export interface ApiHandlerOptions {
+  /** Cierra la app e instala la versión descargada. Sin él, la ruta responde 404. */
+  installUpdate?: () => void;
+}
+
 export function createApiHandler(
   service: KillerService,
+  options: ApiHandlerOptions = {},
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   return async (req, res): Promise<void> => {
     const localPort = req.socket.localPort;
@@ -314,6 +320,21 @@ export function createApiHandler(
           }
           throw error;
         }
+        return;
+      }
+      case '/api/update/install': {
+        if (method !== 'POST') {
+          methodNotAllowed();
+          return;
+        }
+        req.resume();
+        if (!options.installUpdate || !service.getSnapshot().updateReady) {
+          sendJson(res, 404, { error: 'No hay ninguna actualización lista' });
+          return;
+        }
+        sendJson(res, 202, { ok: true });
+        // Se responde antes de cerrar para que la ventana reciba la respuesta.
+        setTimeout(options.installUpdate, 300);
         return;
       }
       case '/api/events': {
