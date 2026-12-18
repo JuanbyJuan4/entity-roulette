@@ -39,6 +39,8 @@ export interface KillerServiceOptions {
   now?: () => Date;
   random?: () => number;
   createId?: () => string;
+  /** Versión de la app que se muestra en el menú. */
+  appVersion?: string;
 }
 
 export interface KillerService {
@@ -53,6 +55,8 @@ export interface KillerService {
   spin(): Promise<SpinEvent>;
   refreshIfStale(): Promise<void>;
   subscribe(listener: (event: AppEvent) => void): () => void;
+  /** Avisa a las ventanas de que hay una versión nueva descargada. */
+  setUpdateReady(version: string): void;
 }
 
 function editsEqual(a: KillerEdits, b: KillerEdits): boolean {
@@ -105,6 +109,9 @@ export function createKillerService(options: KillerServiceOptions): KillerServic
       lastSpin: state.lastSpin,
       roster: buildRoster(base, killers),
       settings: effectiveSettings(state.settings, spinDurationMs),
+      // Solo cuando tienen valor, para no cambiar el estado al desarrollar.
+      ...(options.appVersion ? { appVersion: options.appVersion } : {}),
+      ...(updateReady ? { updateReady } : {}),
     };
   }
 
@@ -232,6 +239,14 @@ export function createKillerService(options: KillerServiceOptions): KillerServic
     };
   }
 
+  let updateReady: string | null = null;
+
+  function setUpdateReady(version: string): void {
+    if (updateReady === version) return;
+    updateReady = version;
+    emit({ type: 'state', snapshot: buildSnapshot() });
+  }
+
   return {
     init,
     getSnapshot,
@@ -243,5 +258,6 @@ export function createKillerService(options: KillerServiceOptions): KillerServic
     spin,
     refreshIfStale,
     subscribe,
+    setUpdateReady,
   };
 }

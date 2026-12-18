@@ -4,6 +4,7 @@ import {
   addCustom,
   fetchPortraits,
   fetchSnapshot,
+  installUpdate,
   removeKiller,
   requestSpin,
   resetKillers,
@@ -285,6 +286,17 @@ export default function App() {
     [applySnapshot],
   );
 
+  const [installing, setInstalling] = useState(false);
+
+  const handleInstallUpdate = useCallback((): void => {
+    setError(null);
+    setInstalling(true);
+    void installUpdate().catch((err: unknown) => {
+      setInstalling(false);
+      setError(errorText(err, 'No se pudo instalar la actualización'));
+    });
+  }, []);
+
   const closeMenu = useCallback((): void => {
     setMenuOpen(false);
     menuButtonRef.current?.focus();
@@ -385,6 +397,22 @@ export default function App() {
             </svg>
             Ajustes
           </button>
+          {snapshot.updateReady ? (
+            <div className="update-banner" role="status">
+              <span>
+                La versión {snapshot.updateReady} está lista. Se instala al cerrar la app, o
+                ahora si reinicias.
+              </span>
+              <button
+                type="button"
+                id="update-btn"
+                disabled={installing}
+                onClick={handleInstallUpdate}
+              >
+                {installing ? 'Reiniciando…' : 'Reiniciar y actualizar'}
+              </button>
+            </div>
+          ) : null}
           {error && !menuOpen ? (
             <div className="error" role="alert">
               {error}

@@ -64,6 +64,12 @@ export async function removeKiller(name: string): Promise<AppSnapshot> {
   return parseSnapshot(res, 'No se pudo quitar el killer');
 }
 
+/** Cierra la app e instala la versión ya descargada; la app se vuelve a abrir sola. */
+export async function installUpdate(): Promise<void> {
+  const res = await fetch('/api/update/install', postInit());
+  if (!res.ok) throw new Error(await readError(res, 'No se pudo instalar la actualización'));
+}
+
 export async function resetKillers(): Promise<AppSnapshot> {
   const res = await fetch('/api/killers/reset', postInit());
   return parseSnapshot(res, 'No se pudo restablecer la lista');

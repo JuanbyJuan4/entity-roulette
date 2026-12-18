@@ -56,6 +56,10 @@ export interface AppSnapshot {
   lastSpin: SpinEvent | null;
   roster: RosterEntry[];
   settings: Settings;
+  /** Versión de la app instalada; ausente al desarrollar con Vite. */
+  appVersion?: string | null;
+  /** Versión nueva ya descargada, lista para instalar al reiniciar. */
+  updateReady?: string | null;
 }
 
 export type AppEvent =

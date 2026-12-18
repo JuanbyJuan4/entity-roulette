@@ -438,6 +438,22 @@ describe('suscripción', () => {
   });
 });
 
+describe('actualizaciones', () => {
+  it('setUpdateReady avisa una sola vez por versión', async () => {
+    const { service } = await mkService({ appVersion: '1.0.0' });
+    await service.init();
+    expect(service.getSnapshot()).toMatchObject({ appVersion: '1.0.0' });
+    expect(service.getSnapshot()).not.toHaveProperty('updateReady');
+
+    const events: unknown[] = [];
+    service.subscribe((event) => events.push(event));
+    service.setUpdateReady('1.1.0');
+    service.setUpdateReady('1.1.0');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: 'state', snapshot: { updateReady: '1.1.0' } });
+  });
+});
+
 describe('roster y ajustes', () => {
   it('roster incluye quitados y personalizados; restore vuelve a meter un killer', async () => {
     const h = await mkService();

@@ -155,6 +155,9 @@ function mockFetch(options: MockFetchOptions = {}) {
         }
         return jsonResponse(options.portraits ?? DEFAULT_PORTRAITS);
       }
+      if (url === '/api/update/install' && method === 'POST') {
+        return jsonResponse({ ok: true }, 202);
+      }
       if (url === '/api/spin' && method === 'POST') {
         if (options.spinError) {
           return jsonResponse(options.spinError.body, options.spinError.status);
@@ -734,6 +737,36 @@ describe('App', () => {
     expect((screen.getByRole('button', { name: 'Probar' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it('actualización lista: aviso con botón que reinicia, solo en la app', async () => {
+    const fetchMock = mockFetch({
+      snapshot: { ...BASE_SNAPSHOT, appVersion: '1.0.0', updateReady: '1.1.0' },
+    });
+    render(<App />);
+    const button = await screen.findByRole('button', { name: 'Reiniciar y actualizar' });
+    expect(screen.getByRole('status').textContent).toContain('1.1.0');
+
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) => url === '/api/update/install' && init?.method === 'POST',
+        ),
+      ).toBe(true);
+    });
+    expect(screen.getByRole('button', { name: 'Reiniciando…' })).toBeTruthy();
+
+    await openMenu();
+    expect(screen.getByText('Versión 1.0.0')).toBeTruthy();
+  });
+
+  it('actualización lista: el overlay no muestra el aviso', async () => {
+    window.history.replaceState({}, '', '/?overlay=1');
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, updateReady: '1.1.0' } });
+    render(<App />);
+    await screen.findByTestId('reel');
+    expect(screen.queryByText(/está lista/)).toBeNull();
   });
 
   it('la app normal nunca se oculta', async () => {
