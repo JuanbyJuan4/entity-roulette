@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POINTER_ANGLE, easeOutCubic, pickIndex, sectorCenter, targetRotation } from '../shared/roulette';
-
-const mod = (a: number, m: number) => ((a % m) + m) % m;
+import { easeOutCubic, pickIndex } from '../shared/roulette';
 
 describe('pickIndex', () => {
   it('devuelve -1 con count <= 0', () => {
@@ -19,29 +17,6 @@ describe('pickIndex', () => {
   it('usa random determinista', () => {
     expect(pickIndex(3, () => 0.999)).toBe(2);
     expect(pickIndex(3, () => 0)).toBe(0);
-  });
-});
-
-describe('sectorCenter', () => {
-  it('centra el sector', () => {
-    expect(sectorCenter(0, 4)).toBeCloseTo(Math.PI / 4);
-    expect(sectorCenter(2, 4)).toBeCloseTo((2.5 * Math.PI) / 2);
-  });
-});
-
-describe('targetRotation', () => {
-  it('alinea el centro del sector ganador con el puntero', () => {
-    for (const [idx, n] of [[0, 3], [2, 3], [4, 45], [0, 1]] as const) {
-      const R = targetRotation(0, idx, n);
-      expect(R).toBeGreaterThanOrEqual(4 * 2 * Math.PI);
-      expect(mod(sectorCenter(idx, n) + R - POINTER_ANGLE, 2 * Math.PI)).toBeCloseTo(0, 9);
-    }
-  });
-  it('respeta la rotación actual y extraTurns', () => {
-    const current = targetRotation(0, 1, 5);
-    const next = targetRotation(current, 3, 5);
-    expect(next).toBeGreaterThanOrEqual(current + 4 * 2 * Math.PI);
-    expect(mod(sectorCenter(3, 5) + next - POINTER_ANGLE, 2 * Math.PI)).toBeCloseTo(0, 9);
   });
 });
 

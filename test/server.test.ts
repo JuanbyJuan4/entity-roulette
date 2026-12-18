@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppServer, type AppServer, type AppServerOptions } from '../server/app-server';
-import { targetRotation } from '../shared/roulette';
 import type { AppSnapshot, SeedFile, SpinEvent } from '../shared/types';
 
 const SEED_KILLERS = ['The Trapper', 'The Nurse', 'The Shape'];
@@ -533,7 +532,7 @@ describe('servidor HTTP', () => {
     }
   });
 
-  it('POST /api/spin responde SpinEvent, difunde spin por SSE y encadena rotaciones', async () => {
+  it('POST /api/spin responde SpinEvent sin rotation y difunde spin por SSE', async () => {
     const fixedNow = new Date('2026-12-17T12:00:00.000Z');
     let rnd = 0;
     let id = 0;
@@ -554,11 +553,11 @@ describe('servidor HTTP', () => {
       expect(firstResponse.headers.get('content-type')).toBe('application/json; charset=utf-8');
       expect(firstResponse.headers.get('cache-control')).toBe('no-store');
       const first = firstResponse.body as SpinEvent;
+      expect('rotation' in first).toBe(false);
       expect(first).toEqual({
         spinId: 'spin-1',
         winner: 'The Trapper',
         winnerIndex: 0,
-        rotation: targetRotation(0, 0, 3),
         durationMs: 4000,
         startedAt: fixedNow.getTime(),
       });
@@ -573,7 +572,14 @@ describe('servidor HTTP', () => {
       expect(second.spinId).toBe('spin-2');
       expect(second.winner).toBe('The Shape');
       expect(second.winnerIndex).toBe(2);
-      expect(second.rotation).toBe(targetRotation(first.rotation, 2, 3));
+      expect('rotation' in second).toBe(false);
+      expect(second).toEqual({
+        spinId: 'spin-2',
+        winner: 'The Shape',
+        winnerIndex: 2,
+        durationMs: 4000,
+        startedAt: fixedNow.getTime(),
+      });
       const secondEvent = await waitForEvent(sse, 'spin');
       expect(secondEvent.data).toEqual(second);
 
@@ -610,7 +616,6 @@ describe('servidor HTTP', () => {
       spinId: 'solo-1',
       winner: 'Only Killer',
       winnerIndex: 0,
-      rotation: targetRotation(0, 0, 1),
       durationMs: 4000,
       startedAt: fixedNow.getTime(),
     });

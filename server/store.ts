@@ -42,17 +42,19 @@ function parseLastRemote(value: unknown): LastRemote | null {
 
 function parseLastSpin(value: unknown): SpinEvent | null {
   if (!isRecord(value)) return null;
-  const { spinId, winner, winnerIndex, rotation, durationMs, startedAt } = value;
+  const { spinId, winner, winnerIndex, durationMs, startedAt } = value;
   if (typeof spinId !== 'string' || typeof winner !== 'string') return null;
   if (
     typeof winnerIndex !== 'number' ||
+    !Number.isFinite(winnerIndex) ||
     typeof durationMs !== 'number' ||
-    typeof startedAt !== 'number'
+    !Number.isFinite(durationMs) ||
+    typeof startedAt !== 'number' ||
+    !Number.isFinite(startedAt)
   ) {
     return null;
   }
-  if (typeof rotation !== 'number' || !Number.isFinite(rotation)) return null;
-  return { spinId, winner, winnerIndex, rotation, durationMs, startedAt };
+  return { spinId, winner, winnerIndex, durationMs, startedAt };
 }
 
 export function defaultPersistedState(): PersistedState {

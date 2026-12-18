@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createKillerService, NoKillersError, type KillerService, type KillerServiceOptions } from '../server/service';
-import { targetRotation } from '../shared/roulette';
 import type { AppEvent, PersistedState, SeedFile } from '../shared/types';
 
 const SEED_KILLERS = ['The Trapper', 'The Nurse', 'The Shape'];
@@ -327,7 +326,7 @@ describe('ediciones', () => {
 });
 
 describe('giro', () => {
-  it('elige ganador, rotación, evento y persiste lastSpin', async () => {
+  it('elige ganador, evento y persiste lastSpin sin rotation', async () => {
     let rnd = 0;
     let counter = 0;
     const h = await mkService({
@@ -342,11 +341,11 @@ describe('giro', () => {
     const first = await h.service.spin();
     const spinEvent = await nextSpin;
 
+    expect('rotation' in first).toBe(false);
     expect(first).toEqual({
       spinId: 'spin-1',
       winner: 'The Trapper',
       winnerIndex: 0,
-      rotation: targetRotation(0, 0, 3),
       durationMs: 4000,
       startedAt: h.now().getTime(),
     });
@@ -358,7 +357,9 @@ describe('giro', () => {
     expect(second.spinId).toBe('spin-2');
     expect(second.winner).toBe('The Shape');
     expect(second.winnerIndex).toBe(2);
-    expect(second.rotation).toBe(targetRotation(first.rotation, 2, 3));
+    expect('rotation' in second).toBe(false);
+    expect(second.durationMs).toBe(4000);
+    expect(second.startedAt).toBe(h.now().getTime());
     expect(events.filter((event) => event.type === 'spin')).toHaveLength(2);
 
     const secondInstance = await mkService({ stateFile: h.stateFile, seedPath: h.seedPath });
@@ -376,7 +377,7 @@ describe('giro', () => {
     await expect(h.service.spin()).rejects.toThrow('No hay killers en la ruleta');
   });
 
-  it('con un solo killer elige ese y alinea la rotación a su sector', async () => {
+  it('con un solo killer elige ese ganador sin rotation', async () => {
     const h = await mkService({
       seedData: { updatedAt: SEED_UPDATED_AT, source: 'test', killers: ['Only Killer'] },
       random: () => 0,
@@ -387,7 +388,7 @@ describe('giro', () => {
     const spin = await h.service.spin();
     expect(spin.winner).toBe('Only Killer');
     expect(spin.winnerIndex).toBe(0);
-    expect(spin.rotation).toBe(targetRotation(0, 0, 1));
+    expect('rotation' in spin).toBe(false);
   });
 });
 

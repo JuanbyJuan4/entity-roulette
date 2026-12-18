@@ -1,6 +1,6 @@
 import { addCustomEdits, effectiveKillers, removeKillerEdits, resetEdits } from '../shared/killers';
 import { extractKillers, isValidRemoteKillers, KILLERS_SOURCE_URL } from '../shared/killers-source';
-import { pickIndex, targetRotation } from '../shared/roulette';
+import { pickIndex } from '../shared/roulette';
 import type {
   AppEvent,
   AppSnapshot,
@@ -163,17 +163,10 @@ export function createKillerService(options: KillerServiceOptions): KillerServic
     if (list.length === 0) throw new NoKillersError('No hay killers en la ruleta');
 
     const winnerIndex = pickIndex(list.length, random);
-    const rotation = targetRotation(
-      state.lastSpin?.rotation ?? 0,
-      winnerIndex,
-      list.length,
-      4,
-    );
     const spinEvent: SpinEvent = {
       spinId: createId(),
       winner: list[winnerIndex],
       winnerIndex,
-      rotation,
       durationMs: spinDurationMs,
       startedAt: now().getTime(),
     };

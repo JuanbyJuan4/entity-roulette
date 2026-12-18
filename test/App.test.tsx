@@ -48,7 +48,6 @@ const DEFAULT_SPIN: SpinEvent = {
   spinId: 's-default',
   winner: 'The Nurse',
   winnerIndex: 1,
-  rotation: 10,
   durationMs: 4000,
   startedAt: 0,
 };
@@ -182,7 +181,6 @@ describe('App', () => {
       spinId: 's1',
       winner: 'The Nurse',
       winnerIndex: 1,
-      rotation: 10,
       durationMs: 4000,
       startedAt: Date.now(),
     };
@@ -197,7 +195,7 @@ describe('App', () => {
       number,
       () => void,
     ];
-    expect(target).toBe(10);
+    expect(target).toBe(0);
     expect(duration).toBeGreaterThan(0);
     expect(duration).toBeLessThanOrEqual(4000);
 
@@ -338,7 +336,6 @@ describe('App', () => {
       spinId: 'old',
       winner: 'The Shape',
       winnerIndex: 2,
-      rotation: 7,
       durationMs: 4000,
       startedAt: Date.now() - 10_000,
     };
@@ -347,7 +344,7 @@ describe('App', () => {
     await screen.findByRole('button', { name: 'GIRAR' });
 
     expect(document.getElementById('result')?.textContent).toBe('The Shape');
-    await waitFor(() => expect(wheelSpies.setRotation).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(wheelSpies.setRotation).toHaveBeenCalledWith(0));
     expect(wheelSpies.spinTo).not.toHaveBeenCalled();
     first.unmount();
     cleanup();
@@ -375,7 +372,7 @@ describe('App', () => {
     expect(document.body.classList.contains('overlay')).toBe(false);
   });
 
-  it('overlay a mitad de giro: spin expirado aplica rotación y ganador directo', async () => {
+  it('overlay a mitad de giro: spin expirado aplica estado y ganador directo', async () => {
     mockFetch();
     render(<App />);
     await screen.findByRole('button', { name: 'GIRAR' });
@@ -387,13 +384,12 @@ describe('App', () => {
         spinId: 's-expired',
         winner: 'The Shape',
         winnerIndex: 2,
-        rotation: 12.5,
         durationMs: 4000,
         startedAt: Date.now() - 5000,
       } satisfies SpinEvent);
     });
 
-    expect(wheelSpies.setRotation).toHaveBeenCalledWith(12.5);
+    expect(wheelSpies.setRotation).toHaveBeenCalledWith(0);
     expect(wheelSpies.spinTo).not.toHaveBeenCalled();
     expect(document.getElementById('result')?.textContent).toBe('The Shape');
     const button = screen.getByRole('button', { name: 'GIRAR' }) as HTMLButtonElement;
@@ -411,7 +407,6 @@ describe('App', () => {
         spinId: 's-mid',
         winner: 'The Nurse',
         winnerIndex: 1,
-        rotation: 15,
         durationMs: 4000,
         startedAt: Date.now() - 1000,
       } satisfies SpinEvent);
@@ -419,7 +414,7 @@ describe('App', () => {
 
     expect(wheelSpies.spinTo).toHaveBeenCalledTimes(1);
     const [target, duration] = wheelSpies.spinTo.mock.calls[0] as [number, number, () => void];
-    expect(target).toBe(15);
+    expect(target).toBe(0);
     expect(duration).toBeGreaterThan(0);
     expect(duration).toBeLessThanOrEqual(3000);
   });
@@ -434,7 +429,6 @@ describe('App', () => {
         spinId: 's-pending',
         winner: 'The Nurse',
         winnerIndex: 1,
-        rotation: 10,
         durationMs: 4000,
         startedAt: Date.now(),
       } satisfies SpinEvent);

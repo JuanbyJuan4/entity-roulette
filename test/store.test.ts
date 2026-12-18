@@ -42,7 +42,6 @@ describe('parsePersistedState', () => {
       spinId: 'spin-1',
       winner: 'The Trapper',
       winnerIndex: 0,
-      rotation: 12.5,
       durationMs: 4000,
       startedAt: 1765000000000,
     },
@@ -50,6 +49,16 @@ describe('parsePersistedState', () => {
 
   it('conserva un estado válido', () => {
     expect(parsePersistedState(valid)).toEqual(valid);
+  });
+
+  it('acepta un estado viejo con rotation y conserva los campos válidos', () => {
+    const legacy = {
+      ...valid,
+      lastSpin: { ...valid.lastSpin!, rotation: 10 },
+    };
+    const parsed = parsePersistedState(legacy);
+    expect(parsed.lastSpin).toEqual(valid.lastSpin);
+    expect(parsed.lastSpin && 'rotation' in parsed.lastSpin).toBe(false);
   });
 
   it('cae a defaults con valores nulos, vacíos o basura', () => {
@@ -85,15 +94,16 @@ describe('parsePersistedState', () => {
     });
   });
 
-  it('descarta lastSpin si falta un campo o rotation no es finita', () => {
+  it('descarta lastSpin si falta spinId o un campo numérico no es finito', () => {
     const base = valid.lastSpin!;
     expect(parsePersistedState({ lastSpin: { ...base, spinId: undefined } }).lastSpin).toBeNull();
     expect(parsePersistedState({ lastSpin: { ...base, winner: 1 } }).lastSpin).toBeNull();
     expect(parsePersistedState({ lastSpin: { ...base, winnerIndex: '0' } }).lastSpin).toBeNull();
     expect(parsePersistedState({ lastSpin: { ...base, durationMs: null } }).lastSpin).toBeNull();
     expect(parsePersistedState({ lastSpin: { ...base, startedAt: '1' } }).lastSpin).toBeNull();
-    expect(parsePersistedState({ lastSpin: { ...base, rotation: Number.NaN } }).lastSpin).toBeNull();
-    expect(parsePersistedState({ lastSpin: { ...base, rotation: Number.POSITIVE_INFINITY } }).lastSpin).toBeNull();
+    expect(parsePersistedState({ lastSpin: { ...base, winnerIndex: Number.NaN } }).lastSpin).toBeNull();
+    expect(parsePersistedState({ lastSpin: { ...base, durationMs: Number.POSITIVE_INFINITY } }).lastSpin).toBeNull();
+    expect(parsePersistedState({ lastSpin: { ...base, startedAt: Number.NaN } }).lastSpin).toBeNull();
     expect(parsePersistedState({ lastSpin: base }).lastSpin).toEqual(base);
   });
 });
@@ -109,7 +119,6 @@ describe('savePersistedState / loadPersistedState', () => {
         spinId: 'spin-1',
         winner: 'The Trapper',
         winnerIndex: 0,
-        rotation: -3.25,
         durationMs: 4000,
         startedAt: 1765000000000,
       },

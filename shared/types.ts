@@ -12,7 +12,6 @@ export interface SpinEvent {
   spinId: string;
   winner: string;
   winnerIndex: number;
-  rotation: number;
   durationMs: number;
   startedAt: number;
 }

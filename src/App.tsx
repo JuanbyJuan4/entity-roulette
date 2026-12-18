@@ -75,7 +75,7 @@ export default function App() {
       spinRequestRef.current = false;
       spinningRef.current = false;
       setSpinning(false);
-      wheelRef.current?.setRotation(spin.rotation);
+      wheelRef.current?.setRotation(0);
       setResult(spin.winner);
       if (snapshotRef.current) {
         setWheelKillers(snapshotRef.current.killers);
@@ -93,7 +93,7 @@ export default function App() {
       return;
     }
 
-    wheel.spinTo(spin.rotation, remaining, () => {
+    wheel.spinTo(0, remaining, () => {
       spinRequestRef.current = false;
       spinningRef.current = false;
       setSpinning(false);
@@ -139,7 +139,7 @@ export default function App() {
   useEffect(() => {
     if (!snapshot || initialRotationAppliedRef.current) return;
     initialRotationAppliedRef.current = true;
-    wheelRef.current?.setRotation(snapshot.lastSpin?.rotation ?? 0);
+    wheelRef.current?.setRotation(0);
   }, [snapshot]);
 
   const handleSpin = useCallback((): void => {
