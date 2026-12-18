@@ -17,7 +17,8 @@
     "dist": "npm run build && electron-builder --win nsis",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "fetch:killers": "tsx scripts/fetch-killers.ts"
+    "fetch:killers": "tsx scripts/fetch-killers.ts",
+    "fetch:portraits": "tsx scripts/fetch-portraits.ts"
   },
   "build": {
     "appId": "com.ruletadbd.app",
