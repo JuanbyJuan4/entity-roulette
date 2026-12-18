@@ -685,6 +685,17 @@ describe('servidor HTTP', () => {
     expect(js.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
     expect(await js.text()).toBe("console.log('ok');");
 
+    await writeFile(path.join(h.distDir, 'assets', 'f.ttf'), 'ttf');
+    await writeFile(path.join(h.distDir, 'assets', 's.wav'), 'wav');
+    for (const [file, type] of [
+      ['f.ttf', 'font/ttf'],
+      ['s.wav', 'audio/wav'],
+    ]) {
+      const res = await fetch(`${h.baseUrl}/assets/${file}`);
+      expect(res.headers.get('content-type')).toBe(type);
+      await res.text();
+    }
+
     const post = await fetch(`${h.baseUrl}/`, { method: 'POST' });
     expect(post.status).toBe(405);
     await post.text();
