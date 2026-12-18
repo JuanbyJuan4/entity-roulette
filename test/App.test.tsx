@@ -98,6 +98,8 @@ interface MockFetchOptions {
   snapshot?: AppSnapshot;
   spinResponse?: SpinEvent;
   spinError?: { status: number; body: { error: string } };
+  postSnapshot?: AppSnapshot;
+  postError?: { status: number; body: { error: string } };
 }
 
 function mockFetch(options: MockFetchOptions = {}) {
@@ -114,7 +116,10 @@ function mockFetch(options: MockFetchOptions = {}) {
       return jsonResponse(options.spinResponse ?? DEFAULT_SPIN);
     }
     if (url.startsWith('/api/killers') && method === 'POST') {
-      return jsonResponse(snapshot);
+      if (options.postError) {
+        return jsonResponse(options.postError.body, options.postError.status);
+      }
+      return jsonResponse(options.postSnapshot ?? snapshot);
     }
     return jsonResponse({ error: 'No encontrado' }, 404);
   });
@@ -275,6 +280,9 @@ describe('App', () => {
 
     expect(screen.queryByRole('button', { name: 'GIRAR' })).toBeNull();
     expect(document.getElementById('pool-count')).toBeNull();
+    expect(document.getElementById('panel')).toBeNull();
+    expect(document.getElementById('result')).toBeTruthy();
+    expect(screen.getByTestId('wheel')).toBeTruthy();
     expect(document.documentElement.classList.contains('overlay')).toBe(true);
     expect(document.body.classList.contains('overlay')).toBe(true);
 
@@ -380,5 +388,86 @@ describe('App', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('No hay killers en la ruleta');
+  });
+
+  it('agrega un killer desde el panel y actualiza rueda y panel', async () => {
+    const updated: AppSnapshot = {
+      ...BASE_SNAPSHOT,
+      killers: ['The Trapper', 'The Nurse', 'The Shape', 'Nuevo'],
+    };
+    const fetchMock = mockFetch({ postSnapshot: updated });
+    render(<App />);
+
+    const input = (await screen.findByPlaceholderText(
+      'Nombre del killer',
+    )) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Nuevo' } });
+    fireEvent.submit(document.getElementById('add-form') as HTMLFormElement);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('wheel').textContent).toBe(
+        'The Trapper|The Nurse|The Shape|Nuevo',
+      ),
+    );
+    expect(document.getElementById('killer-list')?.textContent).toContain('Nuevo');
+    const call = fetchMock.mock.calls.find(([url]) => url === '/api/killers/custom');
+    expect(call).toBeTruthy();
+    expect(call?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ name: 'Nuevo' }),
+    });
+    expect(input.value).toBe('');
+  });
+
+  it('quitar y restaurar llaman a los endpoints correctos', async () => {
+    const fetchMock = mockFetch();
+    render(<App />);
+    await screen.findByRole('button', { name: 'GIRAR' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar The Shape' }));
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => url === '/api/killers/remove');
+      expect(call).toBeTruthy();
+      expect(call?.[1]).toMatchObject({
+        method: 'POST',
+        body: JSON.stringify({ name: 'The Shape' }),
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar lista' }));
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => url === '/api/killers/reset');
+      expect(call).toBeTruthy();
+      expect(call?.[1]).toMatchObject({ method: 'POST' });
+    });
+  });
+
+  it('muestra el error de un POST en #panel-error', async () => {
+    mockFetch({ postError: { status: 500, body: { error: 'Fallo' } } });
+    render(<App />);
+    await screen.findByRole('button', { name: 'GIRAR' });
+
+    const input = document.getElementById('add-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Nuevo' } });
+    fireEvent.submit(document.getElementById('add-form') as HTMLFormElement);
+
+    await waitFor(() => {
+      const panelError = document.getElementById('panel-error');
+      expect(panelError?.textContent).toBe('Fallo');
+    });
+    expect(document.getElementById('panel-error')?.getAttribute('role')).toBe('alert');
+  });
+
+  it('en overlay muestra el error como alert sin panel', async () => {
+    window.history.replaceState({}, '', '/?overlay=1');
+    mockFetch({ spinError: { status: 409, body: { error: 'No hay killers en la ruleta' } } });
+    render(<App />);
+    await screen.findByTestId('wheel');
+
+    fireEvent.click(screen.getByTestId('wheel-click'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('No hay killers en la ruleta');
+    expect(document.getElementById('panel')).toBeNull();
   });
 });

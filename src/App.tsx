@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppSnapshot, SpinEvent } from '../shared/types';
-import { fetchSnapshot, requestSpin, subscribeEvents } from './api';
+import {
+  addCustom,
+  fetchSnapshot,
+  removeKiller,
+  requestSpin,
+  resetKillers,
+  subscribeEvents,
+} from './api';
+import { ManagePanel } from './components/ManagePanel';
 import { Wheel, type WheelHandle } from './components/Wheel';
 
 function errorText(error: unknown, fallback: string): string {
@@ -137,6 +145,48 @@ export default function App() {
     });
   }, []);
 
+  const handleAdd = useCallback(
+    (name: string): void => {
+      setError(null);
+      void addCustom(name)
+        .then((snap) => {
+          applySnapshot(snap);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(errorText(err, 'No se pudo agregar el killer'));
+        });
+    },
+    [applySnapshot],
+  );
+
+  const handleRemove = useCallback(
+    (name: string): void => {
+      setError(null);
+      void removeKiller(name)
+        .then((snap) => {
+          applySnapshot(snap);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(errorText(err, 'No se pudo quitar el killer'));
+        });
+    },
+    [applySnapshot],
+  );
+
+  const handleReset = useCallback((): void => {
+    setError(null);
+    void resetKillers()
+      .then((snap) => {
+        applySnapshot(snap);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        setError(errorText(err, 'No se pudo restablecer la lista'));
+      });
+  }, [applySnapshot]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.code !== 'Space' || event.repeat) return;
@@ -175,7 +225,7 @@ export default function App() {
 
   return (
     <div className="app">
-      {error ? (
+      {overlay && error ? (
         <div className="error" role="alert">
           {error}
         </div>
@@ -189,17 +239,26 @@ export default function App() {
         {result ?? (snapshot.killers.length === 0 ? 'Agrega al menos 2 killers' : '')}
       </div>
       {!overlay ? (
-        <div className="controls">
-          <button
-            id="spin-btn"
-            type="button"
-            disabled={spinning || snapshot.killers.length === 0}
-            onClick={handleSpin}
-          >
-            GIRAR
-          </button>
-          <span id="pool-count">{snapshot.killers.length} killers</span>
-        </div>
+        <>
+          <div className="controls">
+            <button
+              id="spin-btn"
+              type="button"
+              disabled={spinning || snapshot.killers.length === 0}
+              onClick={handleSpin}
+            >
+              GIRAR
+            </button>
+            <span id="pool-count">{snapshot.killers.length} killers</span>
+          </div>
+          <ManagePanel
+            snapshot={snapshot}
+            error={error}
+            onAdd={handleAdd}
+            onRemove={handleRemove}
+            onReset={handleReset}
+          />
+        </>
       ) : null}
     </div>
   );
