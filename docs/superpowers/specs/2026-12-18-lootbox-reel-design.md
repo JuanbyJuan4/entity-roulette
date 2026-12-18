@@ -20,8 +20,9 @@ navegador.
 - Sustituir la rueda circular por un **reel horizontal de tarjetas** con la
   foto de cada killer, que rueda rápido, frena y se detiene centrando al
   ganador bajo un marcador dorado con brillo.
-- Mostrar siempre al ganador con **foto grande + nombre en grande** (tarjeta
-  destacada con marco/brillo dorado), y mantener el último ganador visible en
+- Mostrar siempre al elegido con **foto grande + nombre en grande** (tarjeta
+  destacada con marco/brillo dorado, sin etiqueta tipo "GANADOR": solo la
+  foto y el nombre del killer), y mantener al último elegido visible en
   reposo.
 - Incluir las **fotos de los 45 killers actuales** empaquetadas en la app
   (funciona offline y en OBS sin depender de internet), con un **placeholder**
@@ -66,10 +67,11 @@ navegador.
   muy largo). Sin foto → placeholder de misma forma con iniciales del nombre
   y estilo oscuro/dorado.
 - **Reveal del ganador**: cuando el reel se detiene, la tarjeta ganadora queda
-  centrada con borde dorado y glow, y aparece/refuerza un panel de ganador:
-  retrato grande (~220–260 px de alto), nombre en grande
-  (`clamp(2rem, 5vw, 4rem)`, mayúsculas/bold) y etiqueta pequeña "GANADOR".
-- **Reposo**: si hay `lastSpin`, se muestra el ganador anterior (tarjeta y
+  centrada con borde dorado y glow, y aparece/refuerza el reveal: retrato
+  grande (~220–260 px de alto) y el nombre del killer en grande
+  (`clamp(2rem, 5vw, 4rem)`, bold), sin ninguna etiqueta de "GANADOR" ni
+  texto extra.
+- **Reposo**: si hay `lastSpin`, se muestra el último resultado (tarjeta y
   nombre) sin animación; si no hay ninguno, el reel se muestra estático
   centrado en la lista.
 - **Overlay (`/?overlay=1`)**: fondo transparente; solo reel + ganador

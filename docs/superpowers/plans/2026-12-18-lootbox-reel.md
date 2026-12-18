@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Reemplazar la rueda circular por un reel horizontal tipo apertura de caja (lootbox) que muestra la foto y el nombre de cada killer, con retratos empaquetados para los 45 killers actuales, sin romper la sincronización SSE, el overlay de OBS ni la persistencia.
+**Goal:** Reemplazar la rueda circular por un reel horizontal tipo apertura de caja (lootbox) que muestra la foto y el nombre de cada killer, con retratos empaquetados para los 45 killers actuales, sin romper la sincronización SSE, el overlay de OBS ni la persistencia. El resultado muestra solo la foto grande y el nombre del killer (sin etiqueta "GANADOR").
 
 **Architecture:** El servidor sigue eligiendo el ganador y difundiendo `SpinEvent` por SSE (ahora sin `rotation`). La UI React reemplaza `Wheel.tsx` por un reel DOM/CSS (`LootReel` + `KillerCard` + `WinnerReveal`) con matemática pura en `src/reel.ts`. Las fotos son assets estáticos en `public/portraits/` + `public/portraits/index.json`, poblados por `scripts/fetch-portraits.ts` desde la wiki de DBD y commiteados al repo.
 
@@ -45,7 +45,7 @@
 - `src/reel.ts` — lógica pura del reel (construcción de la cinta, índice objetivo, offset centrado, búsqueda de retrato normalizado).
 - `src/components/KillerCard.tsx` — tarjeta con foto o placeholder de iniciales y nombre.
 - `src/components/LootReel.tsx` — viewport + cinta animada (`spinTo`, `centerOn`), marcador.
-- `src/components/WinnerReveal.tsx` — panel grande de ganador (foto + nombre + "GANADOR").
+- `src/components/WinnerReveal.tsx` — reveal grande del resultado (solo foto + nombre del killer, sin etiqueta "GANADOR").
 - `src/App.tsx`, `src/api.ts`, `src/styles.css` — integración: carga del índice de retratos, estado de giro con `pending` + `spinning`, overlay, panel.
 - `src/components/Wheel.tsx` — se elimina.
 - `README.md`, `package.json` — script `fetch:portraits`, documentación y nota de proyecto fan.
@@ -169,7 +169,7 @@
   export interface WinnerRevealProps { name: string; image: string | null }
   export function WinnerReveal(props: WinnerRevealProps): JSX.Element;
   ```
-  Renderiza `<span className="winner-label">GANADOR</span>`, la foto grande (`<img alt={name}>` o placeholder de iniciales con `onError`), y `<div className="winner-name">{name}</div>`.
+  Renderiza SOLO la foto grande (`<img alt={name}>` o placeholder de iniciales con `onError`) y `<div className="winner-name">{name}</div>`. Sin etiqueta "GANADOR" ni otro texto.
 - `src/components/LootReel.tsx`:
   ```tsx
   export interface LootReelHandle {
@@ -193,7 +193,7 @@
   - `test/reel.test.ts`: `offsetForSlot` centra la tarjeta (centro = `slot*stride + CARD_WIDTH/2 + offset === viewportWidth/2`); `buildReel` para `n = 1, 3, 45`: `cards.length >= 48`, el `cards[targetSlot].killer` es `killers[winnerIndex]`, `targetOffset === offsetForSlot(targetSlot, width)`, `n === 0` → layout vacío; `portraitFor` normaliza `"  The Onryō "` → encuentra la clave `"the onryō"`, devuelve `null` si no existe.
   - `test/KillerCard.test.tsx` (`// @vitest-environment jsdom`): con imagen muestra `<img alt={name} src>` y el nombre; sin imagen muestra iniciales ("TO" para "The Onryō", "?" para ""); si la imagen dispara `error` cambia a placeholder.
   - `test/LootReel.test.tsx` (jsdom): renderiza con 3 killers y retratos → aparecen tarjetas con `<img>` y el nombre; `centerOn(1)` deja el `transform` de la cinta en `translate3d(<offsetForSlot(1, 720)>px, 0, 0)`; `spinTo(2, 0, onDone)` centra en el 2 y llama `onDone` una vez; con `requestAnimationFrame` simulado (stub que ejecuta callbacks con timestamps hasta completar) `spinTo(1, 4000, cb)` termina en `targetOffset` y llama `cb`; un segundo `spinTo` cancela el anterior sin llamar su `onDone`.
-  - `test/WinnerReveal.test.tsx` (jsdom): muestra "GANADOR", `img` con `alt` y `src`, el nombre; sin imagen muestra placeholder de iniciales.
+  - `test/WinnerReveal.test.tsx` (jsdom): muestra `img` con `alt` y `src` y el nombre; NO existe el texto `GANADOR`; sin imagen muestra placeholder de iniciales.
 
 - [ ] **Step 1: Escribir los 4 archivos de test que fallan** con los casos anteriores.
 - [ ] **Step 2: Ejecutar y ver fallar** — `npx vitest run test/reel.test.ts test/KillerCard.test.tsx test/LootReel.test.tsx test/WinnerReveal.test.tsx`.
@@ -229,7 +229,7 @@
 - Eliminar `src/components/Wheel.tsx` y referencias; podar CSS de la rueda vieja.
 
 **Tests fijados en `test/App.test.tsx`** (mocks de `LootReel` con `forwardRef` y espías `centerOn`/`spinTo`, `FakeEventSource`, `fetch` por URL incluyendo `/portraits/index.json`; snapshot base con 3 killers y `source: 'seed'`):
-1. **Carga con último ganador:** snapshot con `lastSpin` (sin `rotation`) → `centerOn(<índice>)` llamado, `#result` muestra `GANADOR`, el nombre y `<img alt=nombre src="/portraits/...">`; no se llama `spinTo`.
+1. **Carga con último ganador:** snapshot con `lastSpin` (sin `rotation`) → `centerOn(<índice>)` llamado, `#result` muestra el nombre y `<img alt=nombre src="/portraits/...">` (sin texto `GANADOR`); no se llama `spinTo`.
 2. **Carga sin último ganador:** `#result` vacío y `centerOn(0)`.
 3. **Retratos ausentes:** `/portraits/index.json` falla (404) → `#result` con último ganador muestra placeholder de iniciales, sin romper.
 4. **Giro completo por botón:** clic en `GIRAR` → POST `/api/spin` una vez; emitir SSE `spin` `{ spinId:'s1', winner:'The Nurse', winnerIndex:1, durationMs:4000, startedAt: Date.now() }` → botón deshabilitado, `spinTo(1, <=4000, cb)` llamado; invocar `cb()` en `act` → `#result` muestra `The Nurse` con su retrato, botón habilitado.
@@ -272,6 +272,6 @@
 
 ## Self-review notes
 
-- **Cobertura del spec:** reel horizontal + marcador (Task 3), fotos empaquetadas 45 + placeholder (Tasks 1, 3, 4), `SpinEvent` sin rotación y estado viejo tolerado (Task 2), overlay/último ganador/llegada tardía (Task 4), guard sin deadlock (Task 4), README/nota fan (Task 5).
+- **Cobertura del spec:** reel horizontal + marcador (Task 3), fotos empaquetadas 45 + placeholder (Tasks 1, 3, 4), `SpinEvent` sin rotación y estado viejo tolerado (Task 2), overlay/último ganador/llegada tardía (Task 4), guard sin deadlock (Task 4), README/nota fan (Task 5). El reveal del resultado muestra solo foto + nombre del killer, sin "GANADOR" (Task 3/4).
 - **Consistencia de tipos:** `SpinEvent` sin `rotation` definido en Task 2 y consumido por Tasks 3–4; `LootReelHandle` (`spinTo`, `centerOn`) definido en Task 3 y usado por `App` en Task 4; `portraitFor` normaliza con `norm` de Task 2 (sin cambios).
 - **Riesgo principal:** la wiki puede limitar descargas (429); el script reintenta, reanuda y la UI tiene placeholder; el criterio de aceptación de Task 1 es ≥ 40 retratos y anotar los faltantes.
