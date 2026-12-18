@@ -1,0 +1,245 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { NoKillersError, type KillerService } from './service';
+
+const MAX_BODY_BYTES = 10_240;
+const HEARTBEAT_MS = 15_000;
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+
+function extractHostname(authority: string): string | null {
+  const value = authority.trim();
+  if (value === '') return null;
+
+  if (value.startsWith('[')) {
+    const closing = value.indexOf(']');
+    if (closing === -1) return null;
+    const rest = value.slice(closing + 1);
+    if (rest !== '' && !/^:\d*$/.test(rest)) return null;
+    return value.slice(1, closing).toLowerCase();
+  }
+
+  const firstColon = value.indexOf(':');
+  if (firstColon === -1) return value.toLowerCase();
+  if (value.indexOf(':', firstColon + 1) !== -1) {
+    // IPv6 sin corchetes (p. ej. ::1).
+    return value.toLowerCase();
+  }
+  return value.slice(0, firstColon).toLowerCase();
+}
+
+function isLoopbackHostname(hostname: string | null): boolean {
+  return hostname !== null && LOOPBACK_HOSTS.has(hostname);
+}
+
+function hostnameFromOrigin(origin: string): string | null {
+  try {
+    const hostname = new URL(origin).hostname.toLowerCase();
+    if (hostname.startsWith('[') && hostname.endsWith(']')) {
+      return hostname.slice(1, -1);
+    }
+    return hostname;
+  } catch {
+    return null;
+  }
+}
+
+function sendJson(res: ServerResponse, status: number, payload: unknown): void {
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(JSON.stringify(payload));
+}
+
+type BodyResult = { ok: true; value: unknown } | { ok: false; status: 400 | 413 };
+
+function readJsonBody(req: IncomingMessage): Promise<BodyResult> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let tooLarge = false;
+    let settled = false;
+
+    const finish = (result: BodyResult): void => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        tooLarge = true;
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+      if (tooLarge) {
+        finish({ ok: false, status: 413 });
+        return;
+      }
+      try {
+        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        finish({ ok: true, value: parsed });
+      } catch {
+        finish({ ok: false, status: 400 });
+      }
+    });
+
+    req.on('error', () => finish({ ok: false, status: 400 }));
+    req.on('aborted', () => finish({ ok: false, status: 400 }));
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function handleEvents(
+  service: KillerService,
+  req: IncomingMessage,
+  res: ServerResponse,
+): void {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Connection': 'keep-alive',
+  });
+  res.write(`event: state\ndata: ${JSON.stringify(service.getSnapshot())}\n\n`);
+
+  const unsubscribe = service.subscribe((event) => {
+    if (res.writableEnded || res.destroyed) return;
+    if (event.type === 'state') {
+      res.write(`event: state\ndata: ${JSON.stringify(event.snapshot)}\n\n`);
+    } else {
+      res.write(`event: spin\ndata: ${JSON.stringify(event.spin)}\n\n`);
+    }
+  });
+
+  const heartbeat = setInterval(() => {
+    if (res.writableEnded || res.destroyed) return;
+    res.write(': ping\n\n');
+  }, HEARTBEAT_MS);
+  heartbeat.unref();
+
+  let cleanedUp = false;
+  const cleanup = (): void => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    clearInterval(heartbeat);
+    unsubscribe();
+  };
+  req.on('close', cleanup);
+  res.on('close', cleanup);
+}
+
+export function createApiHandler(
+  service: KillerService,
+): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  return async (req, res): Promise<void> => {
+    const hostHeader = req.headers.host;
+    if (typeof hostHeader !== 'string' || !isLoopbackHostname(extractHostname(hostHeader))) {
+      sendJson(res, 403, { error: 'Origen no permitido' });
+      return;
+    }
+
+    if (req.method === 'POST' && req.headers.origin !== undefined) {
+      const origin = req.headers.origin;
+      if (typeof origin !== 'string' || !isLoopbackHostname(hostnameFromOrigin(origin))) {
+        sendJson(res, 403, { error: 'Origen no permitido' });
+        return;
+      }
+    }
+
+    let pathname: string;
+    try {
+      pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+    } catch {
+      sendJson(res, 400, { error: 'Petición inválida' });
+      return;
+    }
+
+    const method = req.method ?? 'GET';
+    const methodNotAllowed = (): void => {
+      sendJson(res, 405, { error: 'Método no permitido' });
+    };
+
+    switch (pathname) {
+      case '/api/state':
+      case '/api/killers': {
+        if (method !== 'GET') {
+          methodNotAllowed();
+          return;
+        }
+        sendJson(res, 200, service.getSnapshot());
+        return;
+      }
+      case '/api/killers/custom':
+      case '/api/killers/remove': {
+        if (method !== 'POST') {
+          methodNotAllowed();
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.ok) {
+          sendJson(res, body.status, { error: 'Cuerpo inválido' });
+          return;
+        }
+        if (!isRecord(body.value) || typeof body.value.name !== 'string') {
+          sendJson(res, 400, { error: 'Cuerpo inválido' });
+          return;
+        }
+        const snapshot =
+          pathname === '/api/killers/custom'
+            ? await service.addCustom(body.value.name)
+            : await service.remove(body.value.name);
+        sendJson(res, 200, snapshot);
+        return;
+      }
+      case '/api/killers/reset': {
+        if (method !== 'POST') {
+          methodNotAllowed();
+          return;
+        }
+        req.resume();
+        const snapshot = await service.reset();
+        sendJson(res, 200, snapshot);
+        return;
+      }
+      case '/api/spin': {
+        if (method !== 'POST') {
+          methodNotAllowed();
+          return;
+        }
+        req.resume();
+        try {
+          const spin = await service.spin();
+          sendJson(res, 200, spin);
+        } catch (error) {
+          if (error instanceof NoKillersError) {
+            sendJson(res, 409, { error: 'No hay killers en la ruleta' });
+            return;
+          }
+          throw error;
+        }
+        return;
+      }
+      case '/api/events': {
+        if (method !== 'GET') {
+          methodNotAllowed();
+          return;
+        }
+        handleEvents(service, req, res);
+        return;
+      }
+      default:
+        sendJson(res, 404, { error: 'No encontrado' });
+    }
+  };
+}
