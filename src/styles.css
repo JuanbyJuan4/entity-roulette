@@ -14,7 +14,8 @@ body,
 
 body {
   margin: 0;
-  background: #111;
+  background-color: #070606;
+  background-image: radial-gradient(ellipse at center, #1c0b0b 0%, #0a0808 65%, #050404 100%);
   color: #f5f5f5;
   font-family: system-ui, sans-serif;
 }
@@ -205,4 +206,195 @@ html.overlay #panel {
   border: 1px solid rgba(255, 107, 107, 0.4);
   border-radius: 8px;
   padding: 0.6rem 1rem;
+}
+
+/* Lootbox reel */
+.reel-viewport {
+  position: relative;
+  width: min(100%, 720px);
+  height: 180px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(240, 178, 74, 0.28);
+  background:
+    radial-gradient(ellipse at center, rgba(240, 178, 74, 0.08), transparent 70%),
+    #0b0b0b;
+  box-shadow:
+    inset 0 0 40px rgba(0, 0, 0, 0.85),
+    0 0 24px rgba(192, 57, 43, 0.18);
+  cursor: pointer;
+  user-select: none;
+}
+
+.reel-strip {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: -74px;
+  will-change: transform;
+}
+
+.killer-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 112px;
+  height: 148px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(240, 178, 74, 0.35);
+  background: linear-gradient(180deg, #1b1414 0%, #0d0a0a 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  color: #f5f5f5;
+}
+
+.killer-card img {
+  display: block;
+  width: 100%;
+  height: 100px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #151515;
+}
+
+.killer-card-placeholder {
+  width: 100%;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 35%, #2a1d1d, #120d0d 75%);
+  color: #f0b24a;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.killer-card-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  color: #e8e2d8;
+}
+
+.killer-card.highlight {
+  border-color: #f0b24a;
+  box-shadow:
+    0 0 0 2px rgba(240, 178, 74, 0.55),
+    0 0 26px rgba(240, 178, 74, 0.55);
+}
+
+.reel-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 2;
+  width: 3px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    180deg,
+    rgba(240, 178, 74, 0),
+    #f0b24a 20%,
+    #f0b24a 80%,
+    rgba(240, 178, 74, 0)
+  );
+  box-shadow:
+    0 0 12px rgba(240, 178, 74, 0.9),
+    0 0 28px rgba(240, 178, 74, 0.55);
+  pointer-events: none;
+}
+
+.reel-marker::before,
+.reel-marker::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  filter: drop-shadow(0 0 6px rgba(240, 178, 74, 0.9));
+}
+
+.reel-marker::before {
+  top: 0;
+  border-top: 12px solid #f0b24a;
+}
+
+.reel-marker::after {
+  bottom: 0;
+  border-bottom: 12px solid #f0b24a;
+}
+
+/* Winner reveal */
+.winner-reveal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 0.5rem;
+}
+
+.winner-photo,
+.winner-placeholder {
+  width: 240px;
+  height: 240px;
+  border-radius: 16px;
+  border: 2px solid #f0b24a;
+  background: radial-gradient(circle at 50% 35%, #2a1d1d, #120d0d 75%);
+  box-shadow:
+    0 0 0 1px rgba(240, 178, 74, 0.25),
+    0 0 34px rgba(240, 178, 74, 0.45);
+}
+
+.winner-photo {
+  display: block;
+  object-fit: cover;
+}
+
+.winner-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f0b24a;
+  font-size: 4rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.winner-name {
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 800;
+  line-height: 1.05;
+  text-align: center;
+  color: #f5f5f5;
+  text-shadow: 0 2px 18px rgba(240, 178, 74, 0.35);
+}
+
+html.overlay .reel-viewport {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html.overlay .winner-reveal {
+  background: transparent;
 }
