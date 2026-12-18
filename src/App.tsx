@@ -368,9 +368,9 @@ export default function App() {
               disabled={spinning || snapshot.killers.length === 0}
               onClick={() => void handleSpin()}
             >
-              GIRAR
+              Girar
             </button>
-            <span id="pool-count">{snapshot.killers.length} killers</span>
+            <span id="pool-count">{snapshot.killers.length} {snapshot.killers.length === 1 ? 'killer' : 'killers'} en la ruleta</span>
           </div>
           <button
             ref={menuButtonRef}

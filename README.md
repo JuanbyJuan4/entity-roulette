@@ -40,7 +40,7 @@ npm rebuild electron
 
 1. Abre la app con `npm start` (o el instalador generado).
 2. La ventana carga la interfaz servida por el servidor local en `http://127.0.0.1:5173/` (o el siguiente puerto libre entre 5173 y 5183).
-3. Pulsa **GIRAR** (o la barra espaciadora) para elegir un killer aleatorio. Cada giro recorre al menos 50 tarjetas hacia adelante antes de frenar en el ganador. El reel recorre las tarjetas con la foto y el nombre de cada killer, y el resultado muestra solo la foto grande y el nombre del ganador. Los giros se sincronizan con el overlay mediante SSE.
+3. Pulsa **Girar** (o la barra espaciadora) para elegir un killer aleatorio. Cada giro recorre al menos 50 tarjetas hacia adelante antes de frenar en el ganador. El reel recorre las tarjetas con la foto y el nombre de cada killer, y el resultado muestra solo la foto grande y el nombre del ganador. Los giros se sincronizan con el overlay mediante SSE.
 4. Con el botón **Ajustes** (arriba a la derecha) abres el menú, donde puedes:
    - Elegir cuánto tiempo se ve el ganador en OBS (5, 10, 20 o 30 segundos, o siempre).
    - Ajustar el volumen de los sonidos del overlay (0 = silencio) y oírlo con **Probar**.
