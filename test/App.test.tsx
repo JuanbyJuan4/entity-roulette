@@ -7,6 +7,21 @@ import type { AppSnapshot, SpinEvent } from '../shared/types';
 const reelSpies = vi.hoisted(() => ({
   centerOn: vi.fn(),
   spinTo: vi.fn(),
+  hasOnTick: vi.fn(),
+}));
+
+const soundSpies = vi.hoisted(() => ({
+  setVolume: vi.fn(),
+  preload: vi.fn(),
+  spinSpeed: vi.fn(),
+  reveal: vi.fn(),
+  preview: vi.fn(),
+  unlock: vi.fn(),
+}));
+
+vi.mock('../src/sound', () => ({
+  createSoundPlayer: () => soundSpies,
+  volumeToGain: (v: number) => (v / 100) ** 2,
 }));
 
 vi.mock('../src/components/LootReel', async () => {
@@ -14,8 +29,14 @@ vi.mock('../src/components/LootReel', async () => {
 
   const MockLootReel = React.forwardRef<
     unknown,
-    { killers: string[]; portraits: Record<string, string>; onClick?: () => void }
+    {
+      killers: string[];
+      portraits: Record<string, string>;
+      onClick?: () => void;
+      onTick?: () => void;
+    }
   >(function MockLootReel(props, ref) {
+    reelSpies.hasOnTick(props.onTick !== undefined);
     React.useImperativeHandle(ref, () => ({
       centerOn: (winner: string | null) => reelSpies.centerOn(winner),
       spinTo: (winner: string, durationMs: number, onDone: () => void) =>
@@ -48,7 +69,7 @@ const BASE_SNAPSHOT: AppSnapshot = {
   savedAt: null,
   lastSpin: null,
   roster: rosterOf(['The Trapper', 'The Nurse', 'The Shape']),
-  settings: { revealSeconds: 10, spinSeconds: 4 },
+  settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
 };
 
 async function openMenu(): Promise<void> {
@@ -171,6 +192,8 @@ beforeEach(() => {
   vi.stubGlobal('EventSource', FakeEventSource);
   reelSpies.centerOn.mockClear();
   reelSpies.spinTo.mockClear();
+  reelSpies.hasOnTick.mockClear();
+  for (const spy of Object.values(soundSpies)) spy.mockClear();
 });
 
 afterEach(() => {
@@ -597,7 +620,7 @@ describe('App', () => {
 
   it('overlay: oculto en reposo, visible al girar y se oculta tras mostrar el ganador', async () => {
     window.history.replaceState({}, '', '/?overlay=1');
-    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0.05, spinSeconds: 4 } } });
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0.05, spinSeconds: 4, volume: 60 } } });
     const view = render(<App />);
 
     await screen.findByTestId('reel');
@@ -627,7 +650,7 @@ describe('App', () => {
 
   it('overlay con tiempo visible "siempre" (0): el ganador se queda visible', async () => {
     window.history.replaceState({}, '', '/?overlay=1');
-    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0, spinSeconds: 4 } } });
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0, spinSeconds: 4, volume: 60 } } });
     const view = render(<App />);
 
     await screen.findByTestId('reel');
@@ -647,6 +670,70 @@ describe('App', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(app.classList.contains('overlay-hidden')).toBe(false);
+  });
+
+  it('sonidos: solo el overlay suena al girar y al revelar', async () => {
+    window.history.replaceState({}, '', '/?overlay=1');
+    mockFetch();
+    render(<App />);
+    await screen.findByTestId('reel');
+    // Sin sonido por tarjeta; los sonidos se descargan al abrir el overlay.
+    expect(reelSpies.hasOnTick).toHaveBeenLastCalledWith(false);
+    expect(soundSpies.preload).toHaveBeenCalled();
+
+    act(() => {
+      latestEventSource().emit('spin', { ...DEFAULT_SPIN, startedAt: Date.now() });
+    });
+    expect(soundSpies.unlock).toHaveBeenCalled();
+    const [, , onDone] = reelSpies.spinTo.mock.calls[0] as [string, number, () => void];
+    act(() => onDone());
+    expect(soundSpies.reveal).toHaveBeenCalledTimes(1);
+  });
+
+  it('sonidos: la app normal no suena al girar', async () => {
+    mockFetch();
+    render(<App />);
+    await screen.findByTestId('reel');
+    expect(soundSpies.preload).not.toHaveBeenCalled();
+
+    act(() => {
+      latestEventSource().emit('spin', { ...DEFAULT_SPIN, startedAt: Date.now() });
+    });
+    const [, , onDone] = reelSpies.spinTo.mock.calls[0] as [string, number, () => void];
+    act(() => onDone());
+    expect(soundSpies.unlock).not.toHaveBeenCalled();
+    expect(soundSpies.reveal).not.toHaveBeenCalled();
+  });
+
+  it('menú: el volumen se guarda tras soltar el control y Probar suena en la app', async () => {
+    const fetchMock = mockFetch();
+    render(<App />);
+    await openMenu();
+
+    const slider = screen.getByRole('slider', { name: 'Volumen de los sonidos' });
+    fireEvent.change(slider, { target: { value: '30' } });
+    fireEvent.change(slider, { target: { value: '25' } });
+    expect(document.getElementById('volume-value')?.textContent).toBe('25 %');
+
+    await waitFor(() => {
+      const bodies = fetchMock.mock.calls
+        .filter(([url]) => url === '/api/settings')
+        .map(([, init]) => (init as RequestInit).body);
+      expect(bodies).toEqual([JSON.stringify({ volume: 25 })]);
+    });
+
+    expect(screen.queryByText('Estilo de sonido')).toBeNull();
+    expect(screen.queryByText('Sonidos propios')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Probar' }));
+    expect(soundSpies.setVolume).toHaveBeenLastCalledWith(25);
+    expect(soundSpies.preview).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(document.getElementById('volume-value')?.textContent).toBe('Silencio');
+    expect((screen.getByRole('button', { name: 'Probar' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 
   it('la app normal nunca se oculta', async () => {

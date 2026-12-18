@@ -1,6 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NoKillersError, type KillerService } from './service';
-import { isValidRevealSeconds, isValidSpinSeconds } from '../shared/settings';
+import {
+  isValidRevealSeconds,
+  isValidSpinSeconds,
+  isValidVolume,
+} from '../shared/settings';
 import type { StoredSettings } from '../shared/types';
 
 const MAX_BODY_BYTES = 10_240;
@@ -147,6 +151,10 @@ function parseSettingsPatch(value: unknown): Partial<StoredSettings> | null {
   if ('spinSeconds' in value) {
     if (!isValidSpinSeconds(value.spinSeconds)) return null;
     patch.spinSeconds = value.spinSeconds;
+  }
+  if ('volume' in value) {
+    if (!isValidVolume(value.volume)) return null;
+    patch.volume = value.volume;
   }
   return Object.keys(patch).length > 0 ? patch : null;
 }

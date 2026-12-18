@@ -15,6 +15,7 @@ import { LootReel, type LootReelHandle } from './components/LootReel';
 import { SettingsMenu } from './components/SettingsMenu';
 import { WinnerReveal } from './components/WinnerReveal';
 import { portraitFor } from './reel';
+import { createSoundPlayer, type SoundPlayer } from './sound';
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -34,6 +35,13 @@ export default function App() {
   const [overlayShown, setOverlayShown] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const soundRef = useRef<SoundPlayer | null>(null);
+  const volumeRef = useRef(60);
+
+  const sound = useCallback((): SoundPlayer => {
+    soundRef.current ??= createSoundPlayer(volumeRef.current);
+    return soundRef.current;
+  }, []);
 
   const reelRef = useRef<LootReelHandle | null>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
@@ -60,6 +68,10 @@ export default function App() {
     (snap: AppSnapshot): void => {
       snapshotRef.current = snap;
       setSnapshot(snap);
+      volumeRef.current = snap.settings.volume;
+      soundRef.current?.setVolume(snap.settings.volume);
+      // El overlay descarga los sonidos ya, para que el primer giro los use.
+      if (overlay) sound().preload();
       setLoading(false);
 
       if (!initializedRef.current) {
@@ -76,7 +88,7 @@ export default function App() {
 
       setReelKillers(snap.killers);
     },
-    [setResultValue],
+    [overlay, setResultValue, sound],
   );
 
   const applySpin = useCallback(
@@ -85,6 +97,8 @@ export default function App() {
       setSpinning(true);
       setOverlayShown(true);
       setResultValue(null);
+      // Los sonidos solo suenan en el overlay de OBS.
+      if (overlay) sound().unlock();
 
       const remaining = spin.durationMs - (Date.now() - spin.startedAt);
 
@@ -110,6 +124,7 @@ export default function App() {
         spinningRef.current = false;
         setSpinning(false);
         setResultValue(spin.winner);
+        if (overlay) sound().reveal();
         const latest = snapshotRef.current;
         if (latest) {
           setReelKillers(latest.killers);
@@ -119,7 +134,24 @@ export default function App() {
         pendingKillersRef.current = null;
       });
     },
-    [setResultValue],
+    [overlay, setResultValue, sound],
+  );
+
+  const handleSpeed = useCallback(
+    (speed: number): void => {
+      sound().spinSpeed(speed);
+    },
+    [sound],
+  );
+
+  const handlePreviewSound = useCallback(
+    (volume: number): void => {
+      const player = sound();
+      player.setVolume(volume);
+      player.unlock();
+      player.preview();
+    },
+    [sound],
   );
 
   useEffect(() => {
@@ -316,6 +348,7 @@ export default function App() {
         killers={reelKillers}
         portraits={portraits}
         onClick={overlay ? () => void handleSpin() : undefined}
+        onSpeed={overlay ? handleSpeed : undefined}
       />
       <div id="result">
         {snapshot.killers.length === 0 ? (
@@ -368,6 +401,7 @@ export default function App() {
             onRestore={handleRestore}
             onReset={handleReset}
             onSettings={handleSettings}
+            onPreviewSound={handlePreviewSound}
           />
         </>
       ) : null}

@@ -120,7 +120,7 @@ describe('init y refresco remoto', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
     });
   });
 
@@ -187,7 +187,7 @@ describe('init y refresco remoto', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
     });
   });
 
@@ -465,14 +465,14 @@ describe('roster y ajustes', () => {
     const events: AppEvent[] = [];
     h.service.subscribe((event) => events.push(event));
 
-    expect(h.service.getSnapshot().settings).toEqual({ revealSeconds: 10, spinSeconds: 4 });
+    expect(h.service.getSnapshot().settings).toEqual({ revealSeconds: 10, spinSeconds: 4, volume: 60 });
 
-    const snap = await h.service.updateSettings({ revealSeconds: 0, spinSeconds: 7 });
-    expect(snap.settings).toEqual({ revealSeconds: 0, spinSeconds: 7 });
+    const snap = await h.service.updateSettings({ revealSeconds: 0, spinSeconds: 7, volume: 60 });
+    expect(snap.settings).toEqual({ revealSeconds: 0, spinSeconds: 7, volume: 60 });
     expect(events.at(-1)).toEqual({ type: 'state', snapshot: snap });
 
     const persisted = JSON.parse(await readFile(h.stateFile, 'utf8')) as PersistedState;
-    expect(persisted.settings).toEqual({ revealSeconds: 0, spinSeconds: 7 });
+    expect(persisted.settings).toEqual({ revealSeconds: 0, spinSeconds: 7, volume: 60 });
 
     const spin = await h.service.spin();
     expect(spin.durationMs).toBe(7000);

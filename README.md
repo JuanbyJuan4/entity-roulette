@@ -40,9 +40,10 @@ npm rebuild electron
 
 1. Abre la app con `npm start` (o el instalador generado).
 2. La ventana carga la interfaz servida por el servidor local en `http://127.0.0.1:5173/` (o el siguiente puerto libre entre 5173 y 5183).
-3. Pulsa **GIRAR** (o la barra espaciadora) para elegir un killer aleatorio. El reel recorre las tarjetas con la foto y el nombre de cada killer, y el resultado muestra solo la foto grande y el nombre del ganador. Los giros se sincronizan con el overlay mediante SSE.
+3. Pulsa **GIRAR** (o la barra espaciadora) para elegir un killer aleatorio. Cada giro recorre al menos 50 tarjetas hacia adelante antes de frenar en el ganador. El reel recorre las tarjetas con la foto y el nombre de cada killer, y el resultado muestra solo la foto grande y el nombre del ganador. Los giros se sincronizan con el overlay mediante SSE.
 4. Con el botón **Ajustes** (arriba a la derecha) abres el menú, donde puedes:
    - Elegir cuánto tiempo se ve el ganador en OBS (5, 10, 20 o 30 segundos, o siempre).
+   - Ajustar el volumen de los sonidos del overlay (0 = silencio) y oírlo con **Probar**.
    - Cambiar la duración del giro (de 2 a 15 segundos).
    - Sacar o volver a meter killers tocando su retrato, buscar por nombre, añadir killers personalizados y restaurar la lista original.
    - Copiar la URL del overlay.
@@ -56,7 +57,9 @@ El estado se guarda en `state.json` dentro de la carpeta de datos de usuario de 
 3. En OBS añade una fuente **Navegador** con esa URL.
 4. Usa un tamaño de por ejemplo 500×500, marca **Fondo transparente** y activa **Actualizar cuando esté activa**.
 
-El overlay muestra únicamente el reel y el resultado, sin panel, botones ni fondo, con `html`/`body` transparentes. En reposo no muestra nada: aparece al empezar un giro, con el reel fijo arriba y el ganador debajo, y se oculta cuando pasa el tiempo visible elegido en **Ajustes** (10 segundos por defecto). Con la opción **Siempre**, el ganador se queda en pantalla hasta el siguiente giro. Se abre sin token, por lo que la URL es estable. En el overlay se puede girar haciendo clic en el reel o pulsando la barra espaciadora. Si el puerto 5173 estaba ocupado y la app usa otro, utiliza la URL exacta que muestra la app. El overlay requiere que la app esté abierta.
+El overlay muestra únicamente el reel y el resultado, sin panel, botones ni fondo, con `html`/`body` transparentes. En reposo no muestra nada: aparece al empezar un giro, con el reel fijo arriba y el ganador debajo, y se oculta cuando pasa el tiempo visible elegido en **Ajustes** (10 segundos por defecto). Con la opción **Siempre**, el ganador se queda en pantalla hasta el siguiente giro.
+
+El overlay tiene sonido, siempre el mismo: una música de ambiente de terror que entra con un fundido al empezar el giro y se apaga en su último tramo, y un golpe musical de unos 4 segundos al revelar al ganador. No hay sonido por tarjeta y los sonidos no se pueden cambiar desde la app; están en `public/sounds/` (`giro.wav` y `ganador.wav`). Son recortes de «Creepy» de TokyoGeisha (CC0) y «Haunted Woods (Horror Drone)» de Michael Klier (CC-BY-SA 3.0), ambos de OpenGameArt; los créditos completos están en `public/sounds/CREDITOS.md`. **Probar** reproduce un giro de muestra completo. Suenan solo en el overlay, no en la ventana de la app, para que no se oigan dos veces en el stream. Para mezclarlos en OBS, marca **Controlar audio mediante OBS** en las propiedades de la fuente Navegador; aparecerá en el mezclador de audio como una fuente más. Se abre sin token, por lo que la URL es estable. En el overlay se puede girar haciendo clic en el reel o pulsando la barra espaciadora. Si el puerto 5173 estaba ocupado y la app usa otro, utiliza la URL exacta que muestra la app. El overlay requiere que la app esté abierta.
 
 ## Retratos de killers
 

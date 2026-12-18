@@ -4,9 +4,10 @@ export const DEFAULT_REVEAL_SECONDS = 10;
 export const MAX_REVEAL_SECONDS = 120;
 export const MIN_SPIN_SECONDS = 2;
 export const MAX_SPIN_SECONDS = 15;
+export const DEFAULT_VOLUME = 60;
 
 export function defaultStoredSettings(): StoredSettings {
-  return { revealSeconds: null, spinSeconds: null };
+  return { revealSeconds: null, spinSeconds: null, volume: null };
 }
 
 /** Segundos visibles válidos: entero de 0 (siempre visible) a MAX_REVEAL_SECONDS. */
@@ -26,6 +27,11 @@ export function isValidSpinSeconds(value: unknown): value is number {
   );
 }
 
+/** Volumen válido: entero de 0 a 100. */
+export function isValidVolume(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
+}
+
 export function parseStoredSettings(value: unknown): StoredSettings {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return defaultStoredSettings();
@@ -34,6 +40,7 @@ export function parseStoredSettings(value: unknown): StoredSettings {
   return {
     revealSeconds: isValidRevealSeconds(raw.revealSeconds) ? raw.revealSeconds : null,
     spinSeconds: isValidSpinSeconds(raw.spinSeconds) ? raw.spinSeconds : null,
+    volume: isValidVolume(raw.volume) ? raw.volume : null,
   };
 }
 
@@ -41,5 +48,6 @@ export function effectiveSettings(stored: StoredSettings, defaultSpinMs: number)
   return {
     revealSeconds: stored.revealSeconds ?? DEFAULT_REVEAL_SECONDS,
     spinSeconds: stored.spinSeconds ?? Math.round(defaultSpinMs / 1000),
+    volume: stored.volume ?? DEFAULT_VOLUME,
   };
 }

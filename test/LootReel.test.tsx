@@ -285,6 +285,72 @@ describe('LootReel', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it('onTick suena una vez por tarjeta que cruza la marca y se espacia al frenar', () => {
+    const { flush } = installFakeRaf();
+    const ref = createRef<LootReelHandle>();
+    const onTick = vi.fn();
+    render(
+      <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} onTick={onTick} />,
+    );
+
+    act(() => ref.current?.spinTo('The Nurse', 4000, vi.fn()));
+    act(() => flush(1000, 16));
+    const early = onTick.mock.calls.length;
+    act(() => flush(3000, 16));
+    const late = onTick.mock.calls.length - early;
+
+    expect(early).toBeGreaterThan(0);
+    // El primer cuarto del giro (rápido) tiene más clics que los tres cuartos finales.
+    expect(early).toBeGreaterThan(late);
+    // Nunca más de un clic por fotograma.
+    expect(onTick.mock.calls.length).toBeLessThanOrEqual(Math.ceil(4000 / 16));
+  });
+
+  it('el giro avanza siempre hacia adelante, recorre al menos 50 tarjetas e informa la velocidad', () => {
+    const { flush } = installFakeRaf();
+    const ref = createRef<LootReelHandle>();
+    const onTick = vi.fn();
+    const onSpeed = vi.fn();
+    const { container } = render(
+      <LootReel
+        ref={ref}
+        killers={KILLERS}
+        portraits={PORTRAITS}
+        onTick={onTick}
+        onSpeed={onSpeed}
+      />,
+    );
+    const start = offsetX(container);
+    const offsets: number[] = [];
+
+    // El ganador es el killer que ya está bajo la marca: antes no se movía nada.
+    act(() => ref.current?.spinTo('The Trapper', 4000, vi.fn()));
+    for (let i = 0; i < 250; i += 1) {
+      act(() => flush(16, 16));
+      offsets.push(offsetX(container));
+    }
+
+    const travelled = (start - Math.min(...offsets)) / (112 + 14);
+    expect(travelled).toBeGreaterThanOrEqual(50);
+    for (let i = 1; i < offsets.length - 1; i += 1) {
+      expect(offsets[i]).toBeLessThanOrEqual(offsets[i - 1] + 1e-6);
+    }
+    expect(onTick.mock.calls.length).toBeGreaterThan(20);
+    const speeds = onSpeed.mock.calls.map(([v]) => v as number);
+    expect(speeds[0]).toBeGreaterThan(0.9);
+    expect(speeds.at(-1)).toBe(0);
+  });
+
+  it('sin onTick el giro funciona igual', () => {
+    const { flush } = installFakeRaf();
+    const ref = createRef<LootReelHandle>();
+    const onDone = vi.fn();
+    render(<LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />);
+    act(() => ref.current?.spinTo('The Shape', 4000, onDone));
+    act(() => flush(4000, 16));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it('un segundo spinTo cancela el anterior sin llamar su onDone', () => {
     const { flush } = installFakeRaf();
     const ref = createRef<LootReelHandle>();

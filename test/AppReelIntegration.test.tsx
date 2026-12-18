@@ -17,7 +17,7 @@ const BASE_SNAPSHOT: AppSnapshot = {
     active: true,
     custom: false,
   })),
-  settings: { revealSeconds: 10, spinSeconds: 4 },
+  settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
 };
 
 const PORTRAITS: Record<string, string> = {

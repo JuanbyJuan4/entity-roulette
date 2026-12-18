@@ -5,6 +5,9 @@ import {
   CARD_WIDTH,
   offsetForSlot,
   portraitFor,
+  slotAtOffset,
+  SPIN_MIN_TRAVEL,
+  spinTargetSlot,
 } from '../src/reel';
 
 const VIEWPORT = 720;
@@ -21,6 +24,45 @@ describe('offsetForSlot', () => {
       const offset = offsetForSlot(slot, VIEWPORT);
       const center = slot * STRIDE + CARD_WIDTH / 2 + offset;
       expect(center).toBe(VIEWPORT / 2);
+    }
+  });
+});
+
+describe('slotAtOffset', () => {
+  it('es la inversa de offsetForSlot y cambia a mitad de camino entre ranuras', () => {
+    for (const slot of [0, 1, 7, 120]) {
+      expect(slotAtOffset(offsetForSlot(slot, VIEWPORT), VIEWPORT)).toBe(slot);
+    }
+    const base = offsetForSlot(3, VIEWPORT);
+    expect(slotAtOffset(base - STRIDE * 0.4, VIEWPORT)).toBe(3);
+    expect(slotAtOffset(base - STRIDE * 0.6, VIEWPORT)).toBe(4);
+  });
+});
+
+describe('spinTargetSlot', () => {
+  it('cae en el ganador, siempre hacia adelante y recorre entre SPIN_MIN_TRAVEL y una vuelta más', () => {
+    for (const n of [1, 3, 45]) {
+      for (const current of [0, 7, 90]) {
+        for (let winner = 0; winner < n; winner += 1) {
+          const slot = spinTargetSlot(current, winner, n);
+          expect(slot % n).toBe(winner);
+          expect(slot - current).toBeGreaterThanOrEqual(SPIN_MIN_TRAVEL);
+          expect(slot - current).toBeLessThan(SPIN_MIN_TRAVEL + n);
+        }
+      }
+    }
+  });
+
+  it('la cinta tiene tarjetas para el giro más largo desde el reposo', () => {
+    for (const n of [1, 3, 45]) {
+      const killers = Array.from({ length: n }, (_, index) => `K${index}`);
+      for (let winner = 0; winner < n; winner += 1) {
+        const rest = buildReel(killers, winner, VIEWPORT).targetSlot;
+        for (let next = 0; next < n; next += 1) {
+          const slot = spinTargetSlot(rest, next, n);
+          expect(slot + 4).toBeLessThan(buildReel(killers, 0, VIEWPORT).cards.length);
+        }
+      }
     }
   });
 });
