@@ -223,6 +223,8 @@ describe('App', () => {
     await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith('The Shape'));
     expect(reelSpies.spinTo).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { level: 1, name: 'Entity Roulette' })).toBeTruthy();
+    // Sin versión (app web, no Electron) no se muestra la etiqueta.
+    expect(document.querySelector('.app-brand-version')).toBeNull();
 
     const result = document.getElementById('result');
     expect(result?.textContent).toContain('The Shape');
@@ -747,6 +749,7 @@ describe('App', () => {
     });
     render(<App />);
     const button = await screen.findByRole('button', { name: 'Reiniciar y actualizar' });
+    expect(document.querySelector('.app-brand-version')?.textContent).toBe('v1.0.0');
     expect(screen.getByRole('status').textContent).toContain('1.1.0');
 
     fireEvent.click(button);

@@ -385,22 +385,35 @@ html.overlay .winner-reveal {
   --display: Bahnschrift, 'DIN Alternate', 'Arial Narrow', system-ui, sans-serif;
 }
 
-/* Nombre de la app: una marca discreta arriba a la izquierda, a la altura del
-   botón Ajustes. El nombre del ganador sigue siendo lo que más destaca. */
-.app-title {
+/* Nombre de la app y versión instalada: una marca discreta arriba a la
+   izquierda, a la altura del botón Ajustes. El nombre del ganador sigue siendo
+   lo que más destaca. */
+.app-brand {
   position: fixed;
   top: 1rem;
   left: 1.25rem;
   display: flex;
-  align-items: center;
-  height: 2.1rem;
+  align-items: baseline;
+  gap: 0.55rem;
+  /* Centra el título (1.65rem de alto) con el botón Ajustes (2.1rem). */
+  padding-top: 0.225rem;
+  pointer-events: none;
+  user-select: none;
+}
+
+.app-title {
   margin: 0;
   color: var(--bone);
   font: 400 1.65rem/1 var(--gothic);
   letter-spacing: 0.01em;
   text-shadow: 0 0 18px rgba(142, 29, 29, 0.6);
-  pointer-events: none;
-  user-select: none;
+}
+
+.app-brand-version {
+  color: #8a7f74;
+  font: 500 0.8rem/1 var(--display);
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
 #menu-btn {
