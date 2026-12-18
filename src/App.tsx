@@ -28,6 +28,7 @@ export default function App() {
   const wheelRef = useRef<WheelHandle | null>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
   const spinningRef = useRef(false);
+  const spinRequestRef = useRef(false);
   const initializedRef = useRef(false);
   const pendingKillersRef = useRef<string[] | null>(null);
   const initialRotationAppliedRef = useRef(false);
@@ -62,6 +63,7 @@ export default function App() {
   }, []);
 
   const applySpin = useCallback((spin: SpinEvent): void => {
+    spinRequestRef.current = false;
     spinningRef.current = true;
     setSpinning(true);
     setResult(null);
@@ -70,6 +72,7 @@ export default function App() {
     const remaining = spin.durationMs - elapsed;
 
     if (remaining <= 0) {
+      spinRequestRef.current = false;
       spinningRef.current = false;
       setSpinning(false);
       wheelRef.current?.setRotation(spin.rotation);
@@ -83,6 +86,7 @@ export default function App() {
 
     const wheel = wheelRef.current;
     if (!wheel) {
+      spinRequestRef.current = false;
       spinningRef.current = false;
       setSpinning(false);
       setResult(spin.winner);
@@ -90,6 +94,7 @@ export default function App() {
     }
 
     wheel.spinTo(spin.rotation, remaining, () => {
+      spinRequestRef.current = false;
       spinningRef.current = false;
       setSpinning(false);
       setResult(spin.winner);
@@ -138,9 +143,13 @@ export default function App() {
   }, [snapshot]);
 
   const handleSpin = useCallback((): void => {
-    if (spinningRef.current) return;
+    const current = snapshotRef.current;
+    if (!current || current.killers.length === 0) return;
+    if (spinningRef.current || spinRequestRef.current) return;
+    spinRequestRef.current = true;
     setError(null);
     void requestSpin().catch((err: unknown) => {
+      spinRequestRef.current = false;
       setError(errorText(err, 'No se pudo girar la rueda'));
     });
   }, []);
@@ -211,6 +220,7 @@ export default function App() {
   }, [handleSpin]);
 
   if (!snapshot) {
+    if (overlay) return null;
     return (
       <div className="app">
         {error ? (

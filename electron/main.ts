@@ -36,51 +36,67 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  void app.whenReady().then(async () => {
-    const devUrl = process.env.VITE_DEV_SERVER_URL;
-    let url: string;
-
-    if (devUrl) {
-      url = devUrl;
-    } else {
-      const root = app.getAppPath();
-      appServer = await createAppServer({
-        distDir: path.join(root, 'dist'),
-        seedPath: path.join(root, 'data', 'killers.json'),
-        stateFile: path.join(app.getPath('userData'), 'state.json'),
-      });
-
+  void app
+    .whenReady()
+    .then(async () => {
       try {
-        const port = await listenWithFallback(appServer.server, {
-          host: '127.0.0.1',
-          startPort: Number(process.env.PORT) || 5173,
-          endPort: 5183,
+        const devUrl = process.env.VITE_DEV_SERVER_URL;
+        let url: string;
+
+        if (devUrl) {
+          url = devUrl;
+        } else {
+          const root = app.getAppPath();
+          appServer = await createAppServer({
+            distDir: path.join(root, 'dist'),
+            seedPath: path.join(root, 'data', 'killers.json'),
+            stateFile: path.join(app.getPath('userData'), 'state.json'),
+          });
+
+          try {
+            const port = await listenWithFallback(appServer.server, {
+              host: '127.0.0.1',
+              startPort: Number(process.env.PORT) || 5173,
+              endPort: 5183,
+            });
+            url = `http://127.0.0.1:${port}/`;
+          } catch {
+            dialog.showErrorBox(
+              'Ruleta DBD',
+              'No se pudo iniciar el servidor local (puertos 5173–5183 ocupados).',
+            );
+            app.quit();
+            return;
+          }
+        }
+
+        mainWindow = new BrowserWindow({
+          width: 1200,
+          height: 820,
+          autoHideMenuBar: true,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+          },
         });
-        url = `http://127.0.0.1:${port}/`;
-      } catch {
+
+        mainWindow.on('closed', () => {
+          mainWindow = null;
+        });
+
+        await mainWindow.loadURL(url);
+      } catch (error) {
+        const detail = error instanceof Error && error.message ? `: ${error.message}` : '';
         dialog.showErrorBox(
           'Ruleta DBD',
-          'No se pudo iniciar el servidor local (puertos 5173–5183 ocupados).',
+          `No se pudo iniciar la aplicación${detail}`,
         );
         app.quit();
-        return;
       }
-    }
-
-    mainWindow = new BrowserWindow({
-      width: 1200,
-      height: 820,
-      autoHideMenuBar: true,
-      webPreferences: {
-        contextIsolation: true,
-        nodeIntegration: false,
-      },
+    })
+    .catch((error: unknown) => {
+      const detail = error instanceof Error && error.message ? `: ${error.message}` : '';
+      dialog.showErrorBox('Ruleta DBD', `No se pudo iniciar la aplicación${detail}`);
+      app.quit();
     });
-
-    mainWindow.on('closed', () => {
-      mainWindow = null;
-    });
-
-    await mainWindow.loadURL(url);
-  });
 }

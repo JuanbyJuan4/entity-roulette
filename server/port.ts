@@ -19,7 +19,7 @@ export function listenWithFallback(
 
       const onError = (error: NodeJS.ErrnoException): void => {
         server.removeListener('listening', onListening);
-        if (error.code === 'EADDRINUSE') {
+        if (error.code === 'EADDRINUSE' || error.code === 'EACCES') {
           tryPort();
           return;
         }

@@ -29,6 +29,7 @@ npm rebuild electron
 | `npm run dev:electron` | Abre la ventana de Electron cargando la UI desde el servidor de desarrollo Vite. |
 | `npm start` | Compila la UI y el proceso principal, y abre la app de escritorio. |
 | `npm run build` | Compila la UI (`vite build`) y el proceso principal (`esbuild`). |
+| `npm run build:node` | Compila solo el proceso principal de Electron (paso interno del build). |
 | `npm run typecheck` | Comprobación de tipos TypeScript. |
 | `npm test` | Ejecuta las pruebas con Vitest. |
 | `npm run fetch:killers` | Actualiza `data/killers.json` desde `dbd.tricky.lol` (admite `--dry-run` y `--from <archivo>`). |

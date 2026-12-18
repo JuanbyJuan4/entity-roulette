@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -55,6 +56,31 @@ async function busyPortWithFreeSuccessor(): Promise<number> {
   throw new Error('No se encontró un puerto ocupado con sucesor libre');
 }
 
+class FakeListenServer extends EventEmitter {
+  private boundPort: number | null = null;
+
+  constructor(private readonly errorsByPort: Map<number, NodeJS.ErrnoException>) {
+    super();
+  }
+
+  listen(port: number): this {
+    process.nextTick(() => {
+      const error = this.errorsByPort.get(port);
+      if (error) {
+        this.emit('error', error);
+        return;
+      }
+      this.boundPort = port;
+      this.emit('listening');
+    });
+    return this;
+  }
+
+  address(): AddressInfo {
+    return { address: '127.0.0.1', family: 'IPv4', port: this.boundPort ?? 0 };
+  }
+}
+
 describe('listenWithFallback', () => {
   it('salta al siguiente puerto cuando el inicial está ocupado', async () => {
     const busyPort = await busyPortWithFreeSuccessor();
@@ -81,5 +107,28 @@ describe('listenWithFallback', () => {
     await expect(
       listenWithFallback(server, { host: '127.0.0.1', startPort: busyPort, endPort: busyPort }),
     ).rejects.toThrow('No hay puertos disponibles');
+  });
+
+  it('trata EACCES como puerto ocupado y prueba el siguiente', async () => {
+    const denied = Object.assign(new Error('acceso denegado'), { code: 'EACCES' });
+    const fake = new FakeListenServer(new Map([[5173, denied]]));
+    const port = await listenWithFallback(fake as unknown as http.Server, {
+      host: '127.0.0.1',
+      startPort: 5173,
+      endPort: 5175,
+    });
+    expect(port).toBe(5174);
+  });
+
+  it('rechaza errores distintos de EADDRINUSE y EACCES', async () => {
+    const invalid = Object.assign(new Error('puerto inválido'), { code: 'EINVAL' });
+    const fake = new FakeListenServer(new Map([[5173, invalid]]));
+    await expect(
+      listenWithFallback(fake as unknown as http.Server, {
+        host: '127.0.0.1',
+        startPort: 5173,
+        endPort: 5175,
+      }),
+    ).rejects.toThrow('puerto inválido');
   });
 });

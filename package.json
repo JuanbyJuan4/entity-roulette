@@ -5,6 +5,9 @@
   "type": "module",
   "description": "Ruleta de killers de Dead by Daylight para streams",
   "main": "dist-electron/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build:node": "node scripts/build-node.mjs",

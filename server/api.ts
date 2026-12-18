@@ -4,42 +4,76 @@ import { NoKillersError, type KillerService } from './service';
 const MAX_BODY_BYTES = 10_240;
 const HEARTBEAT_MS = 15_000;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+const DEFAULT_HTTP_PORT = 80;
 
-function extractHostname(authority: string): string | null {
+interface ParsedHost {
+  hostname: string;
+  port: number;
+}
+
+function parsePort(portText: string): number | null {
+  if (!/^\d+$/.test(portText)) return null;
+  const port = Number(portText);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return port;
+}
+
+function parseHostHeader(authority: string): ParsedHost | null {
   const value = authority.trim();
   if (value === '') return null;
 
   if (value.startsWith('[')) {
     const closing = value.indexOf(']');
     if (closing === -1) return null;
+    const hostname = value.slice(1, closing).toLowerCase();
     const rest = value.slice(closing + 1);
-    if (rest !== '' && !/^:\d*$/.test(rest)) return null;
-    return value.slice(1, closing).toLowerCase();
+    if (rest === '') return { hostname, port: DEFAULT_HTTP_PORT };
+    if (!rest.startsWith(':')) return null;
+    const port = parsePort(rest.slice(1));
+    if (port === null) return null;
+    return { hostname, port };
   }
 
   const firstColon = value.indexOf(':');
-  if (firstColon === -1) return value.toLowerCase();
+  if (firstColon === -1) {
+    return { hostname: value.toLowerCase(), port: DEFAULT_HTTP_PORT };
+  }
   if (value.indexOf(':', firstColon + 1) !== -1) {
-    // IPv6 sin corchetes (p. ej. ::1).
-    return value.toLowerCase();
+    // IPv6 sin corchetes (p. ej. ::1); solo es válido sin puerto.
+    return { hostname: value.toLowerCase(), port: DEFAULT_HTTP_PORT };
   }
-  return value.slice(0, firstColon).toLowerCase();
+  const hostname = value.slice(0, firstColon).toLowerCase();
+  const port = parsePort(value.slice(firstColon + 1));
+  if (port === null) return null;
+  return { hostname, port };
 }
 
-function isLoopbackHostname(hostname: string | null): boolean {
-  return hostname !== null && LOOPBACK_HOSTS.has(hostname);
+function isAllowedHost(hostHeader: string, localPort: number): boolean {
+  const parsed = parseHostHeader(hostHeader);
+  return (
+    parsed !== null &&
+    LOOPBACK_HOSTS.has(parsed.hostname) &&
+    parsed.port === localPort
+  );
 }
 
-function hostnameFromOrigin(origin: string): string | null {
+function isAllowedOrigin(origin: string, localPort: number): boolean {
+  let url: URL;
   try {
-    const hostname = new URL(origin).hostname.toLowerCase();
-    if (hostname.startsWith('[') && hostname.endsWith(']')) {
-      return hostname.slice(1, -1);
-    }
-    return hostname;
+    url = new URL(origin);
   } catch {
-    return null;
+    return false;
   }
+  if (url.protocol !== 'http:') return false;
+
+  let hostname = url.hostname.toLowerCase();
+  if (hostname.startsWith('[') && hostname.endsWith(']')) {
+    hostname = hostname.slice(1, -1);
+  }
+  if (!LOOPBACK_HOSTS.has(hostname)) return false;
+
+  const port = url.port === '' ? DEFAULT_HTTP_PORT : Number(url.port);
+  return Number.isInteger(port) && port === localPort;
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
@@ -143,15 +177,21 @@ export function createApiHandler(
   service: KillerService,
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   return async (req, res): Promise<void> => {
+    const localPort = req.socket.localPort;
+    if (typeof localPort !== 'number' || !Number.isInteger(localPort)) {
+      sendJson(res, 403, { error: 'Origen no permitido' });
+      return;
+    }
+
     const hostHeader = req.headers.host;
-    if (typeof hostHeader !== 'string' || !isLoopbackHostname(extractHostname(hostHeader))) {
+    if (typeof hostHeader !== 'string' || !isAllowedHost(hostHeader, localPort)) {
       sendJson(res, 403, { error: 'Origen no permitido' });
       return;
     }
 
     if (req.method === 'POST' && req.headers.origin !== undefined) {
       const origin = req.headers.origin;
-      if (typeof origin !== 'string' || !isLoopbackHostname(hostnameFromOrigin(origin))) {
+      if (typeof origin !== 'string' || !isAllowedOrigin(origin, localPort)) {
         sendJson(res, 403, { error: 'Origen no permitido' });
         return;
       }

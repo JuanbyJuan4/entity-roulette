@@ -695,10 +695,27 @@ describe('servidor HTTP', () => {
     expect(localhostHost.status).toBe(200);
     expect(localhostHost.headers['cache-control']).toBe('no-store');
 
+    const ipv4Host = await rawRequest(port, '/api/state', {
+      headers: { Host: `127.0.0.1:${port}` },
+    });
+    expect(ipv4Host.status).toBe(200);
+
     const ipv6Host = await rawRequest(port, '/api/state', {
-      headers: { Host: '[::1]:5173' },
+      headers: { Host: `[::1]:${port}` },
     });
     expect(ipv6Host.status).toBe(200);
+
+    const wrongPort = port === 65535 ? port - 1 : port + 1;
+    const hostWrongPort = await rawRequest(port, '/api/state', {
+      headers: { Host: `127.0.0.1:${wrongPort}` },
+    });
+    expect(hostWrongPort.status).toBe(403);
+    expect(JSON.parse(hostWrongPort.body)).toEqual({ error: 'Origen no permitido' });
+
+    const hostWithoutPort = await rawRequest(port, '/api/state', {
+      headers: { Host: 'localhost' },
+    });
+    expect(hostWithoutPort.status).toBe(403);
 
     const evilOrigin = await rawRequest(port, '/api/spin', {
       method: 'POST',
@@ -714,6 +731,19 @@ describe('servidor HTTP', () => {
     });
     expect(invalidOrigin.status).toBe(403);
 
+    const originWrongPort = await rawRequest(port, '/api/spin', {
+      method: 'POST',
+      headers: { Origin: `http://127.0.0.1:${wrongPort}` },
+    });
+    expect(originWrongPort.status).toBe(403);
+    expect(JSON.parse(originWrongPort.body)).toEqual({ error: 'Origen no permitido' });
+
+    const originWrongProtocol = await rawRequest(port, '/api/spin', {
+      method: 'POST',
+      headers: { Origin: `https://127.0.0.1:${port}` },
+    });
+    expect(originWrongProtocol.status).toBe(403);
+
     const resetNoOrigin = await rawRequest(port, '/api/killers/reset', { method: 'POST' });
     expect(resetNoOrigin.status).toBe(200);
     expect(resetNoOrigin.headers['cache-control']).toBe('no-store');
@@ -723,6 +753,16 @@ describe('servidor HTTP', () => {
       headers: { Origin: `http://127.0.0.1:${port}` },
     });
     expect(resetValidOrigin.status).toBe(200);
+
+    const customValidOrigin = await rawRequest(port, '/api/killers/custom', {
+      method: 'POST',
+      headers: {
+        Origin: `http://127.0.0.1:${port}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name: 'Con Origen' }),
+    });
+    expect(customValidOrigin.status).toBe(200);
 
     const unknown = await rawRequest(port, '/api/nope');
     expect(unknown.status).toBe(404);

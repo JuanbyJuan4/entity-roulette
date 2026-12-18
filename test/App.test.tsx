@@ -252,6 +252,38 @@ describe('App', () => {
     expect(spinCalls(fetchMock)).toHaveLength(0);
   });
 
+  it('con 0 killers la barra espaciadora no llama a POST /api/spin', async () => {
+    const fetchMock = mockFetch({
+      snapshot: { ...BASE_SNAPSHOT, killers: [] },
+    });
+    render(<App />);
+    await screen.findByText('Agrega al menos 2 killers');
+
+    fireEvent.keyDown(window, { code: 'Space' });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(spinCalls(fetchMock)).toHaveLength(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('doble clic y espacio rápido no duplican POST /api/spin antes del evento spin', async () => {
+    const fetchMock = mockFetch();
+    render(<App />);
+    const button = await screen.findByRole('button', { name: 'GIRAR' });
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.keyDown(window, { code: 'Space' });
+
+    await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(spinCalls(fetchMock)).toHaveLength(1);
+  });
+
   it('con 0 killers deshabilita el botón y muestra mensaje; con 1 killer lo habilita', async () => {
     mockFetch({
       snapshot: { ...BASE_SNAPSHOT, killers: [] },
@@ -271,6 +303,34 @@ describe('App', () => {
     const oneButton = screen.getByRole('button', { name: 'GIRAR' }) as HTMLButtonElement;
     expect(oneButton.disabled).toBe(false);
     expect(screen.queryByText('Agrega al menos 2 killers')).toBeNull();
+  });
+
+  it('overlay en carga inicial: no muestra Cargando… y aplica la clase overlay', async () => {
+    window.history.replaceState({}, '', '/?overlay=1');
+    let resolveSnapshot!: (response: Response) => void;
+    const pendingState = new Promise<Response>((resolve) => {
+      resolveSnapshot = resolve;
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL): Promise<Response> => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/state') return pendingState;
+      return Promise.resolve(jsonResponse({ error: 'No encontrado' }, 404));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = render(<App />);
+
+    expect(screen.queryByText('Cargando…')).toBeNull();
+    expect(view.container.textContent).toBe('');
+    expect(document.documentElement.classList.contains('overlay')).toBe(true);
+    expect(document.body.classList.contains('overlay')).toBe(true);
+
+    resolveSnapshot(jsonResponse(BASE_SNAPSHOT));
+    await screen.findByTestId('wheel');
+    view.unmount();
+    expect(document.documentElement.classList.contains('overlay')).toBe(false);
+    expect(document.body.classList.contains('overlay')).toBe(false);
   });
 
   it('overlay abierto tarde muestra lastSpin sin animar y en overlay oculta controles', async () => {
