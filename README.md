@@ -94,7 +94,7 @@ Genera un instalador NSIS para Windows x64 en `release/` (por ejemplo `release/E
 
 ## Actualizaciones automáticas
 
-La app instalada busca versiones nuevas en las [Releases de GitHub](https://github.com/JuanbyJuan4/ruleta-dbd/releases) al abrirse y cada 4 horas. Si encuentra una, la descarga en segundo plano y muestra un aviso con el botón **Reiniciar y actualizar**. Si no se pulsa, la versión nueva se instala al cerrar la app. Los ajustes y la lista de killers de cada persona se conservan. Las actualizaciones solo funcionan con el repositorio público; al desarrollar (`npm start`, `npm run dev`) no se busca nada. La versión instalada aparece al final del menú **Ajustes**.
+La app instalada busca versiones nuevas en las [Releases de GitHub](https://github.com/JuanbyJuan4/entity-roulette/releases) al abrirse y cada 4 horas. Si encuentra una, la descarga en segundo plano y muestra un aviso con el botón **Reiniciar y actualizar**. Si no se pulsa, la versión nueva se instala al cerrar la app. Los ajustes y la lista de killers de cada persona se conservan. Las actualizaciones solo funcionan con el repositorio público; al desarrollar (`npm start`, `npm run dev`) no se busca nada. La versión instalada aparece al final del menú **Ajustes**.
 
 Para publicar una versión nueva:
 
@@ -113,4 +113,4 @@ Para publicar una versión nueva:
 
    El comando compila, genera el instalador y crea la Release `v1.1.0` en GitHub con el instalador, su `.blockmap` y `latest.yml`, que es el archivo que leen las apps instaladas para saber si hay una versión nueva.
 
-Para compartir la app con alguien por primera vez, pásale el enlace a la [última Release](https://github.com/JuanbyJuan4/ruleta-dbd/releases/latest) y que descargue el archivo `Entity-Roulette-Setup-<versión>.exe`. A partir de ahí se actualiza sola.
+Para compartir la app con alguien por primera vez, pásale el enlace a la [última Release](https://github.com/JuanbyJuan4/entity-roulette/releases/latest) y que descargue el archivo `Entity-Roulette-Setup-<versión>.exe`. A partir de ahí se actualiza sola.
