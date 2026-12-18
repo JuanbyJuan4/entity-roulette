@@ -43,8 +43,13 @@ function slotAtOffset(offset: number, viewportHeight: number): number {
   );
 }
 
-function sameOffsets(a: number[], b: number[]): boolean {
-  return a.length === b.length && a.every((value, index) => value === b[index]);
+function sameKillers(a: string[], b: string[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index += 1) {
+    if (a[index] !== b[index]) return false;
+  }
+  return true;
 }
 
 function cellsForSpin(
@@ -68,6 +73,7 @@ export const SlotMachineStage: ForwardRefExoticComponent<
   { killers, portraits, onClick, onSpeed },
   ref,
 ): ReactElement {
+  const [committedKillers, setCommittedKillers] = useState<string[]>(() => killers);
   const [winnerName, setWinnerName] = useState<string | null>(() => {
     const index = indexForName(killers, null);
     return index >= 0 ? killers[index] : null;
@@ -81,29 +87,29 @@ export const SlotMachineStage: ForwardRefExoticComponent<
   });
   const [requiredLength, setRequiredLength] = useState(0);
 
-  const killersRef = useRef(killers);
-  killersRef.current = killers;
   const offsetsRef = useRef(offsets);
   const winnerNameRef = useRef<string | null>(winnerName);
   const spinningRef = useRef(false);
   const rafRef = useRef<number | null>(null);
+  const appliedKillersRef = useRef(killers);
+  const pendingKillersRef = useRef<string[] | null>(null);
   const onDoneRef = useRef<(() => void) | null>(null);
   const onSpeedRef = useRef(onSpeed);
   onSpeedRef.current = onSpeed;
 
-  const winnerIndexForLayout = indexForName(killers, winnerName);
+  const winnerIndexForLayout = indexForName(committedKillers, winnerName);
   const layout = useMemo(
     () =>
       buildSlotReels(
-        killers,
+        committedKillers,
         winnerIndexForLayout >= 0 ? winnerIndexForLayout : 0,
         SLOT_VIEWPORT_HEIGHT,
       ),
-    [killers, winnerIndexForLayout],
+    [committedKillers, winnerIndexForLayout],
   );
   const cells = useMemo(
-    () => cellsForSpin(layout, killers, requiredLength),
-    [layout, killers, requiredLength],
+    () => cellsForSpin(layout, committedKillers, requiredLength),
+    [layout, committedKillers, requiredLength],
   );
 
   const applyOffsets = useCallback((next: number[]): void => {
@@ -117,6 +123,15 @@ export const SlotMachineStage: ForwardRefExoticComponent<
       rafRef.current = null;
     }
     onDoneRef.current = null;
+  }, []);
+
+  const flushPendingKillers = useCallback((): string[] | null => {
+    const pending = pendingKillersRef.current;
+    if (pending === null) return null;
+    pendingKillersRef.current = null;
+    appliedKillersRef.current = pending;
+    setCommittedKillers(pending);
+    return pending;
   }, []);
 
   const settleOn = useCallback(
@@ -140,21 +155,25 @@ export const SlotMachineStage: ForwardRefExoticComponent<
   const centerOn = useCallback(
     (nextWinner: string | null): void => {
       cancelAnimation();
+      flushPendingKillers();
       spinningRef.current = false;
       setSpinning(false);
-      settleOn(killersRef.current, nextWinner);
+      setRequiredLength(0);
+      settleOn(appliedKillersRef.current, nextWinner);
     },
-    [cancelAnimation, settleOn],
+    [cancelAnimation, flushPendingKillers, settleOn],
   );
 
   const spinTo = useCallback(
     (nextWinner: string, durationMs: number, onDone: () => void): void => {
       cancelAnimation();
-      const list = killersRef.current;
+      flushPendingKillers();
+      const list = appliedKillersRef.current;
 
       if (list.length === 0) {
         spinningRef.current = false;
         setSpinning(false);
+        setRequiredLength(0);
         winnerNameRef.current = null;
         setWinnerName(null);
         applyOffsets(Array.from({ length: SLOT_REEL_COUNT }, () => 0));
@@ -171,10 +190,8 @@ export const SlotMachineStage: ForwardRefExoticComponent<
       if (durationMs <= 0) {
         spinningRef.current = false;
         setSpinning(false);
-        setWinnerName(name);
-        applyOffsets(
-          Array.from({ length: SLOT_REEL_COUNT }, () => startLayout.restOffset),
-        );
+        setRequiredLength(0);
+        settleOn(list, name);
         onSpeedRef.current?.(0);
         onDone();
         return;
@@ -206,19 +223,6 @@ export const SlotMachineStage: ForwardRefExoticComponent<
         const t = Math.max(0, Math.min(1, elapsed / durationMs));
 
         if (t < 1) {
-          if (killersRef.current.length === 0) {
-            rafRef.current = null;
-            spinningRef.current = false;
-            setSpinning(false);
-            winnerNameRef.current = null;
-            setWinnerName(null);
-            applyOffsets(Array.from({ length: SLOT_REEL_COUNT }, () => 0));
-            onSpeedRef.current?.(0);
-            const done = onDoneRef.current;
-            onDoneRef.current = null;
-            done?.();
-            return;
-          }
           const next = starts.map(
             (from, reelIndex) =>
               from + (targets[reelIndex] - from) * slotReelProgress(t, reelIndex),
@@ -233,7 +237,10 @@ export const SlotMachineStage: ForwardRefExoticComponent<
         spinningRef.current = false;
         setSpinning(false);
         onSpeedRef.current?.(0);
-        settleOn(killersRef.current, winnerNameRef.current);
+        const pending = flushPendingKillers();
+        const finishList = pending ?? appliedKillersRef.current;
+        setRequiredLength(0);
+        settleOn(finishList, winnerNameRef.current);
         const done = onDoneRef.current;
         onDoneRef.current = null;
         done?.();
@@ -241,25 +248,37 @@ export const SlotMachineStage: ForwardRefExoticComponent<
 
       rafRef.current = requestAnimationFrame(step);
     },
-    [applyOffsets, cancelAnimation, settleOn],
+    [applyOffsets, cancelAnimation, flushPendingKillers, settleOn],
   );
 
   useImperativeHandle(ref, () => ({ spinTo, centerOn }), [spinTo, centerOn]);
 
   useEffect(() => {
-    if (spinningRef.current) return;
-    const list = killers;
-    const index = indexForName(list, winnerNameRef.current);
-    const name = index >= 0 ? list[index] : null;
-    winnerNameRef.current = name;
-    setWinnerName(name);
+    const contentChanged = !sameKillers(appliedKillersRef.current, killers);
+    if (!contentChanged) {
+      if (rafRef.current !== null) pendingKillersRef.current = null;
+      return;
+    }
+    if (rafRef.current !== null) {
+      pendingKillersRef.current = killers;
+      return;
+    }
+    pendingKillersRef.current = null;
+    appliedKillersRef.current = killers;
+    setCommittedKillers(killers);
+    setRequiredLength(0);
+    const index = indexForName(killers, winnerNameRef.current);
+    const resolved = index >= 0 ? killers[index] : null;
+    winnerNameRef.current = resolved;
+    setWinnerName(resolved);
     if (index < 0) {
       applyOffsets(Array.from({ length: SLOT_REEL_COUNT }, () => 0));
       return;
     }
-    const nextLayout = buildSlotReels(list, index, SLOT_VIEWPORT_HEIGHT);
-    const next = Array.from({ length: SLOT_REEL_COUNT }, () => nextLayout.restOffset);
-    if (!sameOffsets(offsetsRef.current, next)) applyOffsets(next);
+    const nextLayout = buildSlotReels(killers, index, SLOT_VIEWPORT_HEIGHT);
+    applyOffsets(
+      Array.from({ length: SLOT_REEL_COUNT }, () => nextLayout.restOffset),
+    );
   }, [killers, applyOffsets]);
 
   useEffect(() => {
