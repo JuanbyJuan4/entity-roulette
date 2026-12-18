@@ -1,6 +1,6 @@
 # Ruleta DBD
 
-Ruleta animada para elegir un killer aleatorio de Dead by Daylight en streams. Funciona como app de escritorio (Electron) y como app web local, con una lista de killers obtenida automáticamente, editable y persistente, y un overlay transparente usable como fuente de navegador en OBS.
+Reel animado tipo apertura de caja (lootbox) para elegir un killer aleatorio de Dead by Daylight en streams, que muestra la foto y el nombre de cada killer. Funciona como app de escritorio (Electron) y como app web local, con una lista de killers obtenida automáticamente, editable y persistente, y un overlay transparente usable como fuente de navegador en OBS.
 
 ## Requisitos
 
@@ -33,13 +33,14 @@ npm rebuild electron
 | `npm run typecheck` | Comprobación de tipos TypeScript. |
 | `npm test` | Ejecuta las pruebas con Vitest. |
 | `npm run fetch:killers` | Actualiza `data/killers.json` desde `dbd.tricky.lol` (admite `--dry-run` y `--from <archivo>`). |
+| `npm run fetch:portraits` | Descarga los retratos de los killers desde la wiki y actualiza `public/portraits/index.json`; reanuda si se corta. |
 | `npm run dist` | Genera el instalador NSIS para Windows x64 en `release/`. |
 
 ## Uso
 
 1. Abre la app con `npm start` (o el instalador generado).
 2. La ventana carga la interfaz servida por el servidor local en `http://127.0.0.1:5173/` (o el siguiente puerto libre entre 5173 y 5183).
-3. Pulsa **Girar** para elegir un killer aleatorio. Los giros se sincronizan con el overlay mediante SSE.
+3. Pulsa **GIRAR** (o la barra espaciadora) para elegir un killer aleatorio. El reel recorre las tarjetas con la foto y el nombre de cada killer, y el resultado muestra solo la foto grande y el nombre del ganador. Los giros se sincronizan con el overlay mediante SSE.
 4. En el panel de gestión puedes añadir killers personalizados, quitar killers de la lista, restaurar la lista original y copiar la URL del overlay.
 
 El estado se guarda en `state.json` dentro de la carpeta de datos de usuario de Electron (`userData`), por lo que las ediciones y la última lista remota sobreviven al cierre y se mantienen aunque cambie el puerto. En desarrollo (`npm run dev`) el estado se guarda en `.dev-state/state.json`.
@@ -51,7 +52,13 @@ El estado se guarda en `state.json` dentro de la carpeta de datos de usuario de 
 3. En OBS añade una fuente **Navegador** con esa URL.
 4. Usa un tamaño de por ejemplo 500×500, marca **Fondo transparente** y activa **Actualizar cuando esté activa**.
 
-El overlay muestra únicamente la rueda y el resultado, sin panel, botones ni fondo, con `html`/`body` transparentes. Se abre sin token, por lo que la URL es estable. Si el puerto 5173 estaba ocupado y la app usa otro, utiliza la URL exacta que muestra la app. El overlay requiere que la app esté abierta.
+El overlay muestra únicamente el reel y el resultado, sin panel, botones ni fondo, con `html`/`body` transparentes. Se abre sin token, por lo que la URL es estable. En el overlay se puede girar haciendo clic en el reel o pulsando la barra espaciadora. Si el puerto 5173 estaba ocupado y la app usa otro, utiliza la URL exacta que muestra la app. El overlay requiere que la app esté abierta.
+
+## Retratos de killers
+
+Los retratos se empaquetan en `public/portraits/` junto con `public/portraits/index.json`, por lo que se sirven localmente y la app funciona sin conexión sin pedir imágenes a la red en tiempo de ejecución. Si un killer nuevo todavía no tiene retrato, su tarjeta y el resultado muestran un placeholder con sus iniciales hasta que ejecutes `npm run fetch:portraits` para descargar los retratos disponibles y actualizar el índice.
+
+Los retratos son assets de Dead by Daylight Wiki (`deadbydaylight.wiki.gg`) y del juego, incluidos para uso offline. Este es un proyecto fan sin afiliación con Behaviour Interactive. Crédito a [Dead by Daylight Wiki](https://deadbydaylight.wiki.gg).
 
 ## Lista automática y ediciones
 
