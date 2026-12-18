@@ -558,17 +558,23 @@ html.overlay .winner-reveal {
   outline-offset: 2px;
 }
 
-/* Tiempo visible: control segmentado */
-.reveal-field {
+/* Tiempo visible y diseño: controles segmentados */
+.reveal-field,
+.design-field {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.reveal-field legend {
+.reveal-field legend,
+.design-field legend {
   padding: 0;
   margin-bottom: 0.55rem;
   font-size: 0.92rem;
+}
+
+.design-field .segmented {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .segmented {

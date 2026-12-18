@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppSnapshot, Settings, SpinEvent } from '../shared/types';
+import { DEFAULT_DESIGN } from '../shared/settings';
+import type { AppSnapshot, Settings, SpinDesign, SpinEvent } from '../shared/types';
 import {
   addCustom,
   fetchPortraits,
@@ -12,11 +13,14 @@ import {
   saveSettings,
   subscribeEvents,
 } from './api';
-import { LootReel, type LootReelHandle } from './components/LootReel';
+import { CardsStage } from './components/CardsStage';
+import { LootReel } from './components/LootReel';
 import { SettingsMenu } from './components/SettingsMenu';
+import { SlotMachineStage } from './components/SlotMachineStage';
 import { WinnerReveal } from './components/WinnerReveal';
 import { portraitFor } from './reel';
 import { createSoundPlayer, type SoundPlayer } from './sound';
+import type { SpinStageHandle } from './stage';
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -26,6 +30,7 @@ export default function App() {
   const overlay = new URLSearchParams(window.location.search).get('overlay') === '1';
 
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
+  const [activeDesign, setActiveDesign] = useState<SpinDesign>(DEFAULT_DESIGN);
   const [reelKillers, setReelKillers] = useState<string[]>([]);
   const [portraits, setPortraits] = useState<Record<string, string>>({});
   const [spinning, setSpinning] = useState(false);
@@ -44,7 +49,7 @@ export default function App() {
     return soundRef.current;
   }, []);
 
-  const reelRef = useRef<LootReelHandle | null>(null);
+  const reelRef = useRef<SpinStageHandle | null>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
   const spinningRef = useRef(false);
   const spinPendingRef = useRef(false);
@@ -77,6 +82,7 @@ export default function App() {
 
       if (!initializedRef.current) {
         initializedRef.current = true;
+        setActiveDesign(snap.settings.design);
         setReelKillers(snap.killers);
         setResultValue(snap.lastSpin ? snap.lastSpin.winner : null);
         return;
@@ -191,6 +197,12 @@ export default function App() {
     };
   }, [applySnapshot, applySpin]);
 
+  const desiredDesign = snapshot?.settings.design ?? DEFAULT_DESIGN;
+
+  useEffect(() => {
+    if (!spinning && !spinningRef.current) setActiveDesign(desiredDesign);
+  }, [desiredDesign, spinning]);
+
   useEffect(() => {
     if (!snapshot || spinning || spinningRef.current) return;
     if (reelKillers.length === 0) {
@@ -200,7 +212,7 @@ export default function App() {
     const winner =
       result !== null && reelKillers.includes(result) ? result : reelKillers[0];
     reelRef.current?.centerOn(winner);
-  }, [snapshot, reelKillers, result, spinning]);
+  }, [snapshot, reelKillers, result, spinning, activeDesign]);
 
   // Segundos que el overlay deja ver al ganador (0 = hasta el siguiente giro).
   const revealSeconds = snapshot?.settings.revealSeconds ?? 10;
@@ -353,15 +365,22 @@ export default function App() {
     );
   }
 
+  const stageProps = {
+    killers: reelKillers,
+    portraits,
+    onClick: overlay ? () => void handleSpin() : undefined,
+    onSpeed: overlay ? handleSpeed : undefined,
+  };
+
   return (
     <div className={overlay && !overlayShown ? 'app overlay-hidden' : 'app'}>
-      <LootReel
-        ref={reelRef}
-        killers={reelKillers}
-        portraits={portraits}
-        onClick={overlay ? () => void handleSpin() : undefined}
-        onSpeed={overlay ? handleSpeed : undefined}
-      />
+      {activeDesign === 'cards' ? (
+        <CardsStage ref={reelRef} {...stageProps} />
+      ) : activeDesign === 'slots' ? (
+        <SlotMachineStage ref={reelRef} {...stageProps} />
+      ) : (
+        <LootReel ref={reelRef} {...stageProps} />
+      )}
       <div id="result">
         {snapshot.killers.length === 0 ? (
           'Agrega al menos 2 killers'
