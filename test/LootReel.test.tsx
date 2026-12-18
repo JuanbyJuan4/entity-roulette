@@ -40,15 +40,14 @@ function installFakeRaf() {
   vi.spyOn(performance, 'now').mockImplementation(() => now);
 
   const flush = (totalMs: number, stepMs = 500): void => {
-    let t = 0;
+    const end = now + totalMs;
     let guard = 0;
     while (queue.size > 0 && guard < 1000) {
       guard += 1;
       const entries = [...queue.entries()];
       queue.clear();
-      t = Math.min(totalMs, t + stepMs);
-      now = t;
-      for (const [, cb] of entries) cb(t);
+      now = Math.min(end, now + stepMs);
+      for (const [, cb] of entries) cb(now);
     }
   };
 
@@ -117,6 +116,66 @@ describe('LootReel', () => {
 
     expect(offsetX(container)).toBe(buildReel(KILLERS, 2, VIEWPORT).targetOffset);
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-renderizar con un array fresco pero igual no mueve el offset tras un spin', () => {
+    const ref = createRef<LootReelHandle>();
+    const onDone = vi.fn();
+    const { container, rerender } = render(
+      <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
+    );
+
+    act(() => ref.current?.spinTo(2, 0, onDone));
+    const afterSpin = offsetX(container);
+    expect(afterSpin).toBe(buildReel(KILLERS, 2, VIEWPORT).targetOffset);
+    expect(afterSpin).not.toBe(offsetForSlot(0, VIEWPORT));
+
+    rerender(<LootReel ref={ref} killers={[...KILLERS]} portraits={PORTRAITS} />);
+
+    expect(offsetX(container)).toBe(afterSpin);
+  });
+
+  it('re-renderizar con un array fresco durante la animación no la reinicia', () => {
+    const { flush } = installFakeRaf();
+    const ref = createRef<LootReelHandle>();
+    const onDone = vi.fn();
+    const { container, rerender } = render(
+      <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
+    );
+
+    act(() => ref.current?.spinTo(1, 4000, onDone));
+    act(() => flush(1000, 500));
+    const midOffset = offsetX(container);
+    const targetOffset = buildReel(KILLERS, 1, VIEWPORT).targetOffset;
+    expect(midOffset).not.toBe(targetOffset);
+
+    rerender(<LootReel ref={ref} killers={[...KILLERS]} portraits={PORTRAITS} />);
+
+    expect(offsetX(container)).toBe(midOffset);
+
+    act(() => flush(3000, 500));
+
+    expect(offsetX(container)).toBe(targetOffset);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('un cambio real de la lista en reposo recentra en el ganador actual', () => {
+    const ref = createRef<LootReelHandle>();
+    const onDone = vi.fn();
+    const { container, rerender } = render(
+      <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
+    );
+
+    act(() => ref.current?.spinTo(2, 0, onDone));
+    expect(offsetX(container)).toBe(buildReel(KILLERS, 2, VIEWPORT).targetOffset);
+
+    const nextKillers = [...KILLERS, 'The Huntress', 'The Blight'];
+    rerender(<LootReel ref={ref} killers={nextKillers} portraits={PORTRAITS} />);
+
+    expect(offsetX(container)).toBe(offsetForSlot(2, VIEWPORT));
+    expect(container.querySelectorAll('.killer-card').length).toBe(
+      buildReel(nextKillers, 0, VIEWPORT).cards.length,
+    );
   });
 
   it('spinTo anima con rAF hasta targetOffset y llama onDone', () => {
