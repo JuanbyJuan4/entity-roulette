@@ -34,12 +34,6 @@ body {
   padding: 1.5rem;
 }
 
-canvas {
-  width: min(70vmin, 560px);
-  aspect-ratio: 1;
-  display: block;
-}
-
 .controls {
   display: flex;
   flex-direction: column;

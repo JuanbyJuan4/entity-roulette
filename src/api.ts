@@ -36,6 +36,24 @@ export async function fetchSnapshot(): Promise<AppSnapshot> {
   return parseSnapshot(res, 'No se pudo cargar la lista de killers');
 }
 
+export async function fetchPortraits(): Promise<Record<string, string>> {
+  try {
+    const res = await fetch('/portraits/index.json', { cache: 'no-store' });
+    if (!res.ok) return {};
+    const body: unknown = await res.json();
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) return {};
+    const portraits: Record<string, string> = {};
+    for (const [name, value] of Object.entries(body)) {
+      if (typeof value === 'string' && value !== '') {
+        portraits[name] = value;
+      }
+    }
+    return portraits;
+  } catch {
+    return {};
+  }
+}
+
 export async function addCustom(name: string): Promise<AppSnapshot> {
   const res = await fetch('/api/killers/custom', postInit({ name }));
   return parseSnapshot(res, 'No se pudo agregar el killer');

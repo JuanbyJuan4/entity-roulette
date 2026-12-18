@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppSnapshot, SpinEvent } from '../shared/types';
 import {
   addCustom,
+  fetchPortraits,
   fetchSnapshot,
   removeKiller,
   requestSpin,
   resetKillers,
   subscribeEvents,
 } from './api';
+import { LootReel, type LootReelHandle } from './components/LootReel';
 import { ManagePanel } from './components/ManagePanel';
-import { Wheel, type WheelHandle } from './components/Wheel';
+import { WinnerReveal } from './components/WinnerReveal';
+import { portraitFor } from './reel';
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -19,19 +22,21 @@ export default function App() {
   const overlay = new URLSearchParams(window.location.search).get('overlay') === '1';
 
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
-  const [wheelKillers, setWheelKillers] = useState<string[]>([]);
+  const [reelKillers, setReelKillers] = useState<string[]>([]);
+  const [portraits, setPortraits] = useState<Record<string, string>>({});
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const wheelRef = useRef<WheelHandle | null>(null);
+  const reelRef = useRef<LootReelHandle | null>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
   const spinningRef = useRef(false);
-  const spinRequestRef = useRef(false);
+  const spinPendingRef = useRef(false);
   const initializedRef = useRef(false);
   const pendingKillersRef = useRef<string[] | null>(null);
-  const initialRotationAppliedRef = useRef(false);
+  const resultRef = useRef<string | null>(null);
+  const initialCenterRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!overlay) return;
@@ -43,70 +48,86 @@ export default function App() {
     };
   }, [overlay]);
 
-  const applySnapshot = useCallback((snap: AppSnapshot): void => {
-    snapshotRef.current = snap;
-    setSnapshot(snap);
-    setLoading(false);
-
-    if (!initializedRef.current) {
-      initializedRef.current = true;
-      setWheelKillers(snap.killers);
-      setResult(snap.lastSpin?.winner ?? null);
-      return;
-    }
-
-    if (spinningRef.current) {
-      pendingKillersRef.current = snap.killers;
-    } else {
-      setWheelKillers(snap.killers);
-    }
+  const setResultValue = useCallback((next: string | null): void => {
+    resultRef.current = next;
+    setResult(next);
   }, []);
 
-  const applySpin = useCallback((spin: SpinEvent): void => {
-    spinRequestRef.current = false;
-    spinningRef.current = true;
-    setSpinning(true);
-    setResult(null);
+  const applySnapshot = useCallback(
+    (snap: AppSnapshot): void => {
+      snapshotRef.current = snap;
+      setSnapshot(snap);
+      setLoading(false);
 
-    const elapsed = Date.now() - spin.startedAt;
-    const remaining = spin.durationMs - elapsed;
-
-    if (remaining <= 0) {
-      spinRequestRef.current = false;
-      spinningRef.current = false;
-      setSpinning(false);
-      wheelRef.current?.setRotation(0);
-      setResult(spin.winner);
-      if (snapshotRef.current) {
-        setWheelKillers(snapshotRef.current.killers);
+      if (!initializedRef.current) {
+        initializedRef.current = true;
+        setReelKillers(snap.killers);
+        if (snap.lastSpin) {
+          setResultValue(snap.lastSpin.winner);
+          const index = snap.killers.indexOf(snap.lastSpin.winner);
+          initialCenterRef.current = index >= 0 ? index : 0;
+        } else {
+          setResultValue(null);
+          initialCenterRef.current = 0;
+        }
+        return;
       }
-      pendingKillersRef.current = null;
-      return;
-    }
 
-    const wheel = wheelRef.current;
-    if (!wheel) {
-      spinRequestRef.current = false;
-      spinningRef.current = false;
-      setSpinning(false);
-      setResult(spin.winner);
-      return;
-    }
-
-    wheel.spinTo(0, remaining, () => {
-      spinRequestRef.current = false;
-      spinningRef.current = false;
-      setSpinning(false);
-      setResult(spin.winner);
-      const latest = snapshotRef.current;
-      if (latest) {
-        setWheelKillers(latest.killers);
-      } else if (pendingKillersRef.current) {
-        setWheelKillers(pendingKillersRef.current);
+      if (spinningRef.current) {
+        pendingKillersRef.current = snap.killers;
+        return;
       }
-      pendingKillersRef.current = null;
-    });
-  }, []);
+
+      setReelKillers(snap.killers);
+      const currentResult = resultRef.current;
+      const index = currentResult !== null ? snap.killers.indexOf(currentResult) : -1;
+      reelRef.current?.centerOn(index >= 0 ? index : 0);
+    },
+    [setResultValue],
+  );
+
+  const applySpin = useCallback(
+    (spin: SpinEvent): void => {
+      spinningRef.current = true;
+      setSpinning(true);
+      setResultValue(null);
+
+      const remaining = spin.durationMs - (Date.now() - spin.startedAt);
+
+      if (remaining <= 0) {
+        spinningRef.current = false;
+        setSpinning(false);
+        const latest = snapshotRef.current;
+        if (latest) setReelKillers(latest.killers);
+        pendingKillersRef.current = null;
+        reelRef.current?.centerOn(spin.winnerIndex);
+        setResultValue(spin.winner);
+        return;
+      }
+
+      const reel = reelRef.current;
+      if (!reel) {
+        spinningRef.current = false;
+        setSpinning(false);
+        setResultValue(spin.winner);
+        return;
+      }
+
+      reel.spinTo(spin.winnerIndex, remaining, () => {
+        spinningRef.current = false;
+        setSpinning(false);
+        setResultValue(spin.winner);
+        const latest = snapshotRef.current;
+        if (latest) {
+          setReelKillers(latest.killers);
+        } else if (pendingKillersRef.current) {
+          setReelKillers(pendingKillersRef.current);
+        }
+        pendingKillersRef.current = null;
+      });
+    },
+    [setResultValue],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -119,6 +140,14 @@ export default function App() {
         applySpin(event.spin);
       }
     });
+
+    fetchPortraits()
+      .then((next) => {
+        if (!cancelled) setPortraits(next);
+      })
+      .catch(() => {
+        if (!cancelled) setPortraits({});
+      });
 
     fetchSnapshot()
       .then((snap) => {
@@ -137,21 +166,26 @@ export default function App() {
   }, [applySnapshot, applySpin]);
 
   useEffect(() => {
-    if (!snapshot || initialRotationAppliedRef.current) return;
-    initialRotationAppliedRef.current = true;
-    wheelRef.current?.setRotation(0);
+    if (!snapshot) return;
+    const target = initialCenterRef.current;
+    if (target === null) return;
+    initialCenterRef.current = null;
+    reelRef.current?.centerOn(target);
   }, [snapshot]);
 
-  const handleSpin = useCallback((): void => {
+  const handleSpin = useCallback(async (): Promise<void> => {
     const current = snapshotRef.current;
     if (!current || current.killers.length === 0) return;
-    if (spinningRef.current || spinRequestRef.current) return;
-    spinRequestRef.current = true;
+    if (spinningRef.current || spinPendingRef.current) return;
+    spinPendingRef.current = true;
     setError(null);
-    void requestSpin().catch((err: unknown) => {
-      spinRequestRef.current = false;
-      setError(errorText(err, 'No se pudo girar la rueda'));
-    });
+    try {
+      await requestSpin();
+    } catch (err: unknown) {
+      setError(errorText(err, 'No se pudo girar la ruleta'));
+    } finally {
+      spinPendingRef.current = false;
+    }
   }, []);
 
   const handleAdd = useCallback(
@@ -213,7 +247,7 @@ export default function App() {
         }
       }
       event.preventDefault();
-      handleSpin();
+      void handleSpin();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -236,18 +270,20 @@ export default function App() {
 
   return (
     <div className="app">
-      {overlay && error ? (
-        <div className="error" role="alert">
-          {error}
-        </div>
-      ) : null}
-      <Wheel
-        ref={wheelRef}
-        killers={wheelKillers}
-        onClick={overlay ? handleSpin : undefined}
+      <LootReel
+        ref={reelRef}
+        killers={reelKillers}
+        portraits={portraits}
+        onClick={overlay ? () => void handleSpin() : undefined}
       />
       <div id="result">
-        {result ?? (snapshot.killers.length === 0 ? 'Agrega al menos 2 killers' : '')}
+        {result ? (
+          <WinnerReveal name={result} image={portraitFor(portraits, result)} />
+        ) : snapshot.killers.length === 0 ? (
+          'Agrega al menos 2 killers'
+        ) : (
+          ''
+        )}
       </div>
       {!overlay ? (
         <>
@@ -256,7 +292,7 @@ export default function App() {
               id="spin-btn"
               type="button"
               disabled={spinning || snapshot.killers.length === 0}
-              onClick={handleSpin}
+              onClick={() => void handleSpin()}
             >
               GIRAR
             </button>

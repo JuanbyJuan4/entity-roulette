@@ -4,37 +4,38 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import type { AppSnapshot, SpinEvent } from '../shared/types';
 
-const wheelSpies = vi.hoisted(() => ({
-  setRotation: vi.fn(),
+const reelSpies = vi.hoisted(() => ({
+  centerOn: vi.fn(),
   spinTo: vi.fn(),
 }));
 
-vi.mock('../src/components/Wheel', async () => {
+vi.mock('../src/components/LootReel', async () => {
   const React = await import('react');
 
-  const MockWheel = React.forwardRef<unknown, { killers: string[]; onClick?: () => void }>(
-    function MockWheel(props, ref) {
-      React.useImperativeHandle(ref, () => ({
-        setRotation: (rotation: number) => wheelSpies.setRotation(rotation),
-        spinTo: (targetRotation: number, durationMs: number, onDone: () => void) =>
-          wheelSpies.spinTo(targetRotation, durationMs, onDone),
-      }));
-      return React.createElement(
-        'div',
-        { 'data-testid': 'wheel' },
-        props.killers.join('|'),
-        props.onClick
-          ? React.createElement(
-              'button',
-              { 'data-testid': 'wheel-click', onClick: props.onClick },
-              'click rueda',
-            )
-          : null,
-      );
-    },
-  );
+  const MockLootReel = React.forwardRef<
+    unknown,
+    { killers: string[]; portraits: Record<string, string>; onClick?: () => void }
+  >(function MockLootReel(props, ref) {
+    React.useImperativeHandle(ref, () => ({
+      centerOn: (winnerIndex: number) => reelSpies.centerOn(winnerIndex),
+      spinTo: (winnerIndex: number, durationMs: number, onDone: () => void) =>
+        reelSpies.spinTo(winnerIndex, durationMs, onDone),
+    }));
+    return React.createElement(
+      'div',
+      { 'data-testid': 'reel' },
+      props.killers.join('|'),
+      props.onClick
+        ? React.createElement(
+            'button',
+            { 'data-testid': 'reel-click', onClick: props.onClick },
+            'click reel',
+          )
+        : null,
+    );
+  });
 
-  return { Wheel: MockWheel };
+  return { LootReel: MockLootReel };
 });
 
 const BASE_SNAPSHOT: AppSnapshot = {
@@ -42,6 +43,12 @@ const BASE_SNAPSHOT: AppSnapshot = {
   source: 'seed',
   savedAt: null,
   lastSpin: null,
+};
+
+const DEFAULT_PORTRAITS: Record<string, string> = {
+  'the trapper': '/portraits/the-trapper.png',
+  'the nurse': '/portraits/the-nurse.png',
+  'the shape': '/portraits/the-shape.png',
 };
 
 const DEFAULT_SPIN: SpinEvent = {
@@ -95,6 +102,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 interface MockFetchOptions {
   snapshot?: AppSnapshot;
+  portraits?: Record<string, string> | 'error';
   spinResponse?: SpinEvent;
   spinError?: { status: number; body: { error: string } };
   postSnapshot?: AppSnapshot;
@@ -103,25 +111,33 @@ interface MockFetchOptions {
 
 function mockFetch(options: MockFetchOptions = {}) {
   const snapshot = options.snapshot ?? BASE_SNAPSHOT;
-  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url =
-      typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    const method = init?.method ?? 'GET';
-    if (url === '/api/state') return jsonResponse(snapshot);
-    if (url === '/api/spin' && method === 'POST') {
-      if (options.spinError) {
-        return jsonResponse(options.spinError.body, options.spinError.status);
+  const fetchMock = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const method = init?.method ?? 'GET';
+      if (url === '/api/state') return jsonResponse(snapshot);
+      if (url === '/portraits/index.json') {
+        if (options.portraits === 'error') {
+          return jsonResponse({ error: 'No encontrado' }, 404);
+        }
+        return jsonResponse(options.portraits ?? DEFAULT_PORTRAITS);
       }
-      return jsonResponse(options.spinResponse ?? DEFAULT_SPIN);
-    }
-    if (url.startsWith('/api/killers') && method === 'POST') {
-      if (options.postError) {
-        return jsonResponse(options.postError.body, options.postError.status);
+      if (url === '/api/spin' && method === 'POST') {
+        if (options.spinError) {
+          return jsonResponse(options.spinError.body, options.spinError.status);
+        }
+        return jsonResponse(options.spinResponse ?? DEFAULT_SPIN);
       }
-      return jsonResponse(options.postSnapshot ?? snapshot);
-    }
-    return jsonResponse({ error: 'No encontrado' }, 404);
-  });
+      if (url.startsWith('/api/killers') && method === 'POST') {
+        if (options.postError) {
+          return jsonResponse(options.postError.body, options.postError.status);
+        }
+        return jsonResponse(options.postSnapshot ?? snapshot);
+      }
+      return jsonResponse({ error: 'No encontrado' }, 404);
+    },
+  );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -142,8 +158,8 @@ function latestEventSource(): FakeEventSource {
 beforeEach(() => {
   FakeEventSource.instances = [];
   vi.stubGlobal('EventSource', FakeEventSource);
-  wheelSpies.setRotation.mockClear();
-  wheelSpies.spinTo.mockClear();
+  reelSpies.centerOn.mockClear();
+  reelSpies.spinTo.mockClear();
 });
 
 afterEach(() => {
@@ -155,47 +171,92 @@ afterEach(() => {
 });
 
 describe('App', () => {
-  it('carga inicial: muestra rueda, contador, botón y resultado vacío', async () => {
-    const fetchMock = mockFetch();
+  it('carga con último ganador: centerOn al índice, resultado con foto y sin animar', async () => {
+    const lastSpin: SpinEvent = {
+      spinId: 'old',
+      winner: 'The Shape',
+      winnerIndex: 2,
+      durationMs: 4000,
+      startedAt: Date.now() - 10_000,
+    };
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, lastSpin } });
     render(<App />);
 
-    const button = await screen.findByRole('button', { name: 'GIRAR' });
-    expect(button).toBeTruthy();
+    await screen.findByTestId('reel');
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith(2));
+    expect(reelSpies.spinTo).not.toHaveBeenCalled();
+
+    const result = document.getElementById('result');
+    expect(result?.textContent).toContain('The Shape');
+    expect(result?.textContent).not.toContain('GANADOR');
+    const img = result?.querySelector('img');
+    expect(img?.getAttribute('alt')).toBe('The Shape');
+    expect(img?.getAttribute('src')).toBe('/portraits/the-shape.png');
     expect(screen.getByText('3 killers')).toBeTruthy();
-    expect(screen.getByTestId('wheel').textContent).toBe('The Trapper|The Nurse|The Shape');
-    expect(document.getElementById('result')?.textContent).toBe('');
-    await waitFor(() => expect(wheelSpies.setRotation).toHaveBeenCalledWith(0));
     expect(latestEventSource().url).toBe('/api/events');
-    expect(fetchMock).toHaveBeenCalledWith('/api/state', expect.anything());
   });
 
-  it('giro completo por botón: POST /api/spin, animación SSE y resultado', async () => {
+  it('carga sin último ganador: resultado vacío y centerOn(0)', async () => {
+    mockFetch();
+    render(<App />);
+
+    await screen.findByTestId('reel');
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith(0));
+    expect(document.getElementById('result')?.textContent).toBe('');
+    expect(reelSpies.spinTo).not.toHaveBeenCalled();
+  });
+
+  it('retratos ausentes: índice 404 muestra placeholder de iniciales sin romper', async () => {
+    const lastSpin: SpinEvent = {
+      spinId: 'old',
+      winner: 'The Shape',
+      winnerIndex: 2,
+      durationMs: 4000,
+      startedAt: Date.now() - 10_000,
+    };
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, lastSpin }, portraits: 'error' });
+    render(<App />);
+
+    await screen.findByTestId('reel');
+    const result = await waitFor(() => {
+      const node = document.getElementById('result');
+      if (!node?.querySelector('.winner-placeholder')) throw new Error('sin placeholder');
+      return node;
+    });
+    expect(result.textContent).toContain('The Shape');
+    expect(result.querySelector('.winner-placeholder')?.textContent).toBe('TS');
+    expect(result.querySelector('img')).toBeNull();
+  });
+
+  it('giro completo por botón: POST /api/spin, SSE spin, spinTo, onDone y resultado', async () => {
     const fetchMock = mockFetch();
     render(<App />);
-    const button = (await screen.findByRole('button', { name: 'GIRAR' })) as HTMLButtonElement;
+    const button = (await screen.findByRole('button', {
+      name: 'GIRAR',
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalled());
 
     fireEvent.click(button);
     await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
 
-    const spin: SpinEvent = {
-      spinId: 's1',
-      winner: 'The Nurse',
-      winnerIndex: 1,
-      durationMs: 4000,
-      startedAt: Date.now(),
-    };
     act(() => {
-      latestEventSource().emit('spin', spin);
+      latestEventSource().emit('spin', {
+        spinId: 's1',
+        winner: 'The Nurse',
+        winnerIndex: 1,
+        durationMs: 4000,
+        startedAt: Date.now(),
+      } satisfies SpinEvent);
     });
 
     expect(button.disabled).toBe(true);
-    expect(wheelSpies.spinTo).toHaveBeenCalledTimes(1);
-    const [target, duration, onDone] = wheelSpies.spinTo.mock.calls[0] as [
+    expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
+    const [target, duration, onDone] = reelSpies.spinTo.mock.calls[0] as [
       number,
       number,
       () => void,
     ];
-    expect(target).toBe(0);
+    expect(target).toBe(1);
     expect(duration).toBeGreaterThan(0);
     expect(duration).toBeLessThanOrEqual(4000);
 
@@ -203,11 +264,24 @@ describe('App', () => {
       onDone();
     });
 
-    expect(document.getElementById('result')?.textContent).toBe('The Nurse');
+    const result = document.getElementById('result');
+    expect(result?.textContent).toContain('The Nurse');
+    const img = result?.querySelector('img');
+    expect(img?.getAttribute('alt')).toBe('The Nurse');
+    expect(img?.getAttribute('src')).toBe('/portraits/the-nurse.png');
     expect(button.disabled).toBe(false);
   });
 
-  it('giro con barra espaciadora y sin disparar desde input', async () => {
+  it('barra espaciadora: Space en window envía POST /api/spin', async () => {
+    const fetchMock = mockFetch();
+    render(<App />);
+    await screen.findByRole('button', { name: 'GIRAR' });
+
+    fireEvent.keyDown(window, { code: 'Space' });
+    await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
+  });
+
+  it('barra espaciadora ignorada en input y botones del panel', async () => {
     const fetchMock = mockFetch();
     render(
       <>
@@ -217,22 +291,9 @@ describe('App', () => {
     );
     await screen.findByRole('button', { name: 'GIRAR' });
 
-    fireEvent.keyDown(window, { code: 'Space' });
-    await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
-
     const input = screen.getByTestId('texto') as HTMLInputElement;
     input.focus();
     fireEvent.keyDown(input, { code: 'Space' });
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(spinCalls(fetchMock)).toHaveLength(1);
-  });
-
-  it('no gira con la barra espaciadora cuando el foco está en un botón del panel', async () => {
-    const fetchMock = mockFetch();
-    render(<App />);
-    await screen.findByRole('button', { name: 'GIRAR' });
 
     const removeButton = screen.getByRole('button', { name: 'Quitar The Shape' });
     removeButton.focus();
@@ -250,7 +311,7 @@ describe('App', () => {
     expect(spinCalls(fetchMock)).toHaveLength(0);
   });
 
-  it('con 0 killers la barra espaciadora no llama a POST /api/spin', async () => {
+  it('con 0 killers ni clic ni espacio hacen POST /api/spin', async () => {
     const fetchMock = mockFetch({
       snapshot: { ...BASE_SNAPSHOT, killers: [] },
     });
@@ -258,6 +319,9 @@ describe('App', () => {
     await screen.findByText('Agrega al menos 2 killers');
 
     fireEvent.keyDown(window, { code: 'Space' });
+    const button = screen.getByRole('button', { name: 'GIRAR' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
     await act(async () => {
       await Promise.resolve();
     });
@@ -266,10 +330,29 @@ describe('App', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('doble clic y espacio rápido no duplican POST /api/spin antes del evento spin', async () => {
-    const fetchMock = mockFetch();
+  it('doble clic y espacio rápido no duplican POST; se recupera si no llega SSE', async () => {
+    let resolveSpin!: (response: Response) => void;
+    const pendingSpin = new Promise<Response>((resolve) => {
+      resolveSpin = resolve;
+    });
+    const fetchMock = vi.fn(
+      (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        const method = init?.method ?? 'GET';
+        if (url === '/api/state') return Promise.resolve(jsonResponse(BASE_SNAPSHOT));
+        if (url === '/portraits/index.json') {
+          return Promise.resolve(jsonResponse(DEFAULT_PORTRAITS));
+        }
+        if (url === '/api/spin' && method === 'POST') return pendingSpin;
+        return Promise.resolve(jsonResponse({ error: 'No encontrado' }, 404));
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
     render(<App />);
-    const button = await screen.findByRole('button', { name: 'GIRAR' });
+    const button = (await screen.findByRole('button', {
+      name: 'GIRAR',
+    })) as HTMLButtonElement;
 
     fireEvent.click(button);
     fireEvent.click(button);
@@ -280,104 +363,25 @@ describe('App', () => {
       await Promise.resolve();
     });
     expect(spinCalls(fetchMock)).toHaveLength(1);
+
+    await act(async () => {
+      resolveSpin(jsonResponse(DEFAULT_SPIN));
+      await pendingSpin;
+    });
+
+    fireEvent.click(button);
+    await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(2));
   });
 
-  it('con 0 killers deshabilita el botón y muestra mensaje; con 1 killer lo habilita', async () => {
-    mockFetch({
-      snapshot: { ...BASE_SNAPSHOT, killers: [] },
-    });
-    const first = render(<App />);
-    await screen.findByText('Agrega al menos 2 killers');
-    const zeroButton = screen.getByRole('button', { name: 'GIRAR' }) as HTMLButtonElement;
-    expect(zeroButton.disabled).toBe(true);
-    first.unmount();
-
-    wheelSpies.setRotation.mockClear();
-    mockFetch({
-      snapshot: { ...BASE_SNAPSHOT, killers: ['The Trapper'] },
-    });
-    render(<App />);
-    await screen.findByText('1 killers');
-    const oneButton = screen.getByRole('button', { name: 'GIRAR' }) as HTMLButtonElement;
-    expect(oneButton.disabled).toBe(false);
-    expect(screen.queryByText('Agrega al menos 2 killers')).toBeNull();
-  });
-
-  it('overlay en carga inicial: no muestra Cargando… y aplica la clase overlay', async () => {
-    window.history.replaceState({}, '', '/?overlay=1');
-    let resolveSnapshot!: (response: Response) => void;
-    const pendingState = new Promise<Response>((resolve) => {
-      resolveSnapshot = resolve;
-    });
-    const fetchMock = vi.fn((input: RequestInfo | URL): Promise<Response> => {
-      const url =
-        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url === '/api/state') return pendingState;
-      return Promise.resolve(jsonResponse({ error: 'No encontrado' }, 404));
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    const view = render(<App />);
-
-    expect(screen.queryByText('Cargando…')).toBeNull();
-    expect(view.container.textContent).toBe('');
-    expect(document.documentElement.classList.contains('overlay')).toBe(true);
-    expect(document.body.classList.contains('overlay')).toBe(true);
-
-    resolveSnapshot(jsonResponse(BASE_SNAPSHOT));
-    await screen.findByTestId('wheel');
-    view.unmount();
-    expect(document.documentElement.classList.contains('overlay')).toBe(false);
-    expect(document.body.classList.contains('overlay')).toBe(false);
-  });
-
-  it('overlay abierto tarde muestra lastSpin sin animar y en overlay oculta controles', async () => {
-    const lastSpin: SpinEvent = {
-      spinId: 'old',
-      winner: 'The Shape',
-      winnerIndex: 2,
-      durationMs: 4000,
-      startedAt: Date.now() - 10_000,
-    };
-    mockFetch({ snapshot: { ...BASE_SNAPSHOT, lastSpin } });
-    const first = render(<App />);
-    await screen.findByRole('button', { name: 'GIRAR' });
-
-    expect(document.getElementById('result')?.textContent).toBe('The Shape');
-    await waitFor(() => expect(wheelSpies.setRotation).toHaveBeenCalledWith(0));
-    expect(wheelSpies.spinTo).not.toHaveBeenCalled();
-    first.unmount();
-    cleanup();
-
-    wheelSpies.setRotation.mockClear();
-    wheelSpies.spinTo.mockClear();
-    window.history.replaceState({}, '', '/?overlay=1');
-    const fetchMock = mockFetch();
-    const overlayView = render(<App />);
-    await screen.findByTestId('wheel');
-
-    expect(screen.queryByRole('button', { name: 'GIRAR' })).toBeNull();
-    expect(document.getElementById('pool-count')).toBeNull();
-    expect(document.getElementById('panel')).toBeNull();
-    expect(document.getElementById('result')).toBeTruthy();
-    expect(screen.getByTestId('wheel')).toBeTruthy();
-    expect(document.documentElement.classList.contains('overlay')).toBe(true);
-    expect(document.body.classList.contains('overlay')).toBe(true);
-
-    fireEvent.click(screen.getByTestId('wheel-click'));
-    await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
-
-    overlayView.unmount();
-    expect(document.documentElement.classList.contains('overlay')).toBe(false);
-    expect(document.body.classList.contains('overlay')).toBe(false);
-  });
-
-  it('overlay a mitad de giro: spin expirado aplica estado y ganador directo', async () => {
+  it('SSE tardío expirado: sin spinTo, centerOn y resultado inmediatos, botón habilitado', async () => {
     mockFetch();
     render(<App />);
-    await screen.findByRole('button', { name: 'GIRAR' });
-    wheelSpies.setRotation.mockClear();
-    wheelSpies.spinTo.mockClear();
+    const button = (await screen.findByRole('button', {
+      name: 'GIRAR',
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalled());
+    reelSpies.centerOn.mockClear();
+    reelSpies.spinTo.mockClear();
 
     act(() => {
       latestEventSource().emit('spin', {
@@ -389,18 +393,17 @@ describe('App', () => {
       } satisfies SpinEvent);
     });
 
-    expect(wheelSpies.setRotation).toHaveBeenCalledWith(0);
-    expect(wheelSpies.spinTo).not.toHaveBeenCalled();
-    expect(document.getElementById('result')?.textContent).toBe('The Shape');
-    const button = screen.getByRole('button', { name: 'GIRAR' }) as HTMLButtonElement;
+    expect(reelSpies.spinTo).not.toHaveBeenCalled();
+    expect(reelSpies.centerOn).toHaveBeenCalledWith(2);
+    expect(document.getElementById('result')?.textContent).toContain('The Shape');
     expect(button.disabled).toBe(false);
   });
 
-  it('overlay a mitad de giro: anima solo el tiempo restante', async () => {
+  it('SSE a mitad de giro: spinTo con duración restante', async () => {
     mockFetch();
     render(<App />);
     await screen.findByRole('button', { name: 'GIRAR' });
-    wheelSpies.spinTo.mockClear();
+    reelSpies.spinTo.mockClear();
 
     act(() => {
       latestEventSource().emit('spin', {
@@ -412,17 +415,19 @@ describe('App', () => {
       } satisfies SpinEvent);
     });
 
-    expect(wheelSpies.spinTo).toHaveBeenCalledTimes(1);
-    const [target, duration] = wheelSpies.spinTo.mock.calls[0] as [number, number, () => void];
-    expect(target).toBe(0);
+    expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
+    const [target, duration] = reelSpies.spinTo.mock.calls[0] as [number, number, () => void];
+    expect(target).toBe(1);
     expect(duration).toBeGreaterThan(0);
     expect(duration).toBeLessThanOrEqual(3000);
   });
 
-  it('actualiza la lista pendiente al terminar un giro en curso', async () => {
+  it('cambio de lista durante giro se difiere hasta onDone y luego habilita botón', async () => {
     mockFetch();
     render(<App />);
-    await screen.findByRole('button', { name: 'GIRAR' });
+    const button = (await screen.findByRole('button', {
+      name: 'GIRAR',
+    })) as HTMLButtonElement;
 
     act(() => {
       latestEventSource().emit('spin', {
@@ -433,9 +438,9 @@ describe('App', () => {
         startedAt: Date.now(),
       } satisfies SpinEvent);
     });
-    expect(wheelSpies.spinTo).toHaveBeenCalledTimes(1);
-    const onDone = wheelSpies.spinTo.mock.calls[0][2] as () => void;
-    expect(screen.getByTestId('wheel').textContent).toBe('The Trapper|The Nurse|The Shape');
+    expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
+    const onDone = reelSpies.spinTo.mock.calls[0][2] as () => void;
+    expect(screen.getByTestId('reel').textContent).toBe('The Trapper|The Nurse|The Shape');
 
     act(() => {
       latestEventSource().emit('state', {
@@ -443,29 +448,101 @@ describe('App', () => {
         killers: ['A', 'B'],
       } satisfies AppSnapshot);
     });
-
-    expect(screen.getByTestId('wheel').textContent).toBe('The Trapper|The Nurse|The Shape');
+    expect(screen.getByTestId('reel').textContent).toBe('The Trapper|The Nurse|The Shape');
+    expect(button.disabled).toBe(true);
 
     act(() => {
       onDone();
     });
 
-    expect(screen.getByTestId('wheel').textContent).toBe('A|B');
-    expect(document.getElementById('result')?.textContent).toBe('The Nurse');
+    expect(screen.getByTestId('reel').textContent).toBe('A|B');
+    expect(document.getElementById('result')?.textContent).toContain('The Nurse');
+    expect(button.disabled).toBe(false);
   });
 
-  it('muestra error de giro en role="alert"', async () => {
-    mockFetch({ spinError: { status: 409, body: { error: 'No hay killers en la ruleta' } } });
+  it('0 killers deshabilita y muestra mensaje; 1 killer habilita sin mensaje', async () => {
+    mockFetch({
+      snapshot: { ...BASE_SNAPSHOT, killers: [] },
+    });
+    const first = render(<App />);
+    await screen.findByText('Agrega al menos 2 killers');
+    const zeroButton = screen.getByRole('button', { name: 'GIRAR' }) as HTMLButtonElement;
+    expect(zeroButton.disabled).toBe(true);
+    first.unmount();
+
+    mockFetch({
+      snapshot: { ...BASE_SNAPSHOT, killers: ['The Trapper'] },
+    });
     render(<App />);
-    const button = await screen.findByRole('button', { name: 'GIRAR' });
-
-    fireEvent.click(button);
-
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('No hay killers en la ruleta');
+    await screen.findByText('1 killers');
+    const oneButton = screen.getByRole('button', { name: 'GIRAR' }) as HTMLButtonElement;
+    expect(oneButton.disabled).toBe(false);
+    expect(screen.queryByText('Agrega al menos 2 killers')).toBeNull();
   });
 
-  it('agrega un killer desde el panel y actualiza rueda y panel', async () => {
+  it('overlay: clases, sin controles, último ganador visible, clic gira y sin errores visibles', async () => {
+    window.history.replaceState({}, '', '/?overlay=1');
+    let resolveSnapshot!: (response: Response) => void;
+    const pendingState = new Promise<Response>((resolve) => {
+      resolveSnapshot = resolve;
+    });
+    const lastSpin: SpinEvent = {
+      spinId: 'old',
+      winner: 'The Shape',
+      winnerIndex: 2,
+      durationMs: 4000,
+      startedAt: Date.now() - 10_000,
+    };
+    const fetchMock = vi.fn(
+      (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        const method = init?.method ?? 'GET';
+        if (url === '/api/state') return pendingState;
+        if (url === '/portraits/index.json') {
+          return Promise.resolve(jsonResponse(DEFAULT_PORTRAITS));
+        }
+        if (url === '/api/spin' && method === 'POST') {
+          return Promise.resolve(jsonResponse({ error: 'No hay killers en la ruleta' }, 409));
+        }
+        return Promise.resolve(jsonResponse({ error: 'No encontrado' }, 404));
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = render(<App />);
+
+    expect(screen.queryByText('Cargando…')).toBeNull();
+    expect(view.container.textContent).toBe('');
+    expect(document.documentElement.classList.contains('overlay')).toBe(true);
+    expect(document.body.classList.contains('overlay')).toBe(true);
+
+    resolveSnapshot(jsonResponse({ ...BASE_SNAPSHOT, lastSpin }));
+    await screen.findByTestId('reel');
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith(2));
+
+    expect(document.getElementById('panel')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'GIRAR' })).toBeNull();
+    expect(document.getElementById('pool-count')).toBeNull();
+    expect(screen.queryByText('Cargando…')).toBeNull();
+    const result = document.getElementById('result');
+    expect(result?.textContent).toContain('The Shape');
+    expect(result?.querySelector('img')?.getAttribute('src')).toBe('/portraits/the-shape.png');
+    expect(reelSpies.spinTo).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('reel-click'));
+    await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    view.unmount();
+    expect(document.documentElement.classList.contains('overlay')).toBe(false);
+    expect(document.body.classList.contains('overlay')).toBe(false);
+  });
+
+  it('agrega un killer desde el panel y actualiza reel y panel', async () => {
     const updated: AppSnapshot = {
       ...BASE_SNAPSHOT,
       killers: ['The Trapper', 'The Nurse', 'The Shape', 'Nuevo'],
@@ -480,7 +557,7 @@ describe('App', () => {
     fireEvent.submit(document.getElementById('add-form') as HTMLFormElement);
 
     await waitFor(() =>
-      expect(screen.getByTestId('wheel').textContent).toBe(
+      expect(screen.getByTestId('reel').textContent).toBe(
         'The Trapper|The Nurse|The Shape|Nuevo',
       ),
     );
@@ -517,7 +594,7 @@ describe('App', () => {
     });
   });
 
-  it('muestra el error de un POST en #panel-error', async () => {
+  it('muestra error de POST en #panel-error en modo control', async () => {
     mockFetch({ postError: { status: 500, body: { error: 'Fallo' } } });
     render(<App />);
     await screen.findByRole('button', { name: 'GIRAR' });
@@ -533,16 +610,17 @@ describe('App', () => {
     expect(document.getElementById('panel-error')?.getAttribute('role')).toBe('alert');
   });
 
-  it('en overlay muestra el error como alert sin panel', async () => {
-    window.history.replaceState({}, '', '/?overlay=1');
+  it('muestra error de giro en #panel-error en modo control', async () => {
     mockFetch({ spinError: { status: 409, body: { error: 'No hay killers en la ruleta' } } });
     render(<App />);
-    await screen.findByTestId('wheel');
+    const button = await screen.findByRole('button', { name: 'GIRAR' });
 
-    fireEvent.click(screen.getByTestId('wheel-click'));
+    fireEvent.click(button);
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('No hay killers en la ruleta');
-    expect(document.getElementById('panel')).toBeNull();
+    await waitFor(() => {
+      const panelError = document.getElementById('panel-error');
+      expect(panelError?.textContent).toBe('No hay killers en la ruleta');
+    });
+    expect(document.getElementById('panel-error')?.getAttribute('role')).toBe('alert');
   });
 });
