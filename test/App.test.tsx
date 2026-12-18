@@ -97,6 +97,13 @@ vi.mock('../src/components/CardsStage', async () => {
             'click cards',
           )
         : null,
+      props.onSpeed
+        ? React.createElement(
+            'button',
+            { 'data-testid': 'cards-speed', onClick: () => props.onSpeed?.(0.5) },
+            'speed cards',
+          )
+        : null,
     );
   });
 
@@ -129,6 +136,13 @@ vi.mock('../src/components/SlotMachineStage', async () => {
             'button',
             { 'data-testid': 'slots-click', onClick: props.onClick },
             'click slots',
+          )
+        : null,
+      props.onSpeed
+        ? React.createElement(
+            'button',
+            { 'data-testid': 'slots-speed', onClick: () => props.onSpeed?.(0.5) },
+            'speed slots',
           )
         : null,
     );
@@ -1206,6 +1220,69 @@ describe('App', () => {
     await waitFor(() => expect(slotsSpies.centerOn).toHaveBeenCalledWith('The Shape'));
   });
 
+  it('spin SSE antes de que resuelva el snapshot inicial no deja la app atascada ni cambia la escena en giro', async () => {
+    let resolveSnapshot!: (response: Response) => void;
+    const pendingState = new Promise<Response>((resolve) => {
+      resolveSnapshot = resolve;
+    });
+    const fetchMock = vi.fn(
+      (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        const method = init?.method ?? 'GET';
+        if (url === '/api/state') return pendingState;
+        if (url === '/portraits/index.json') {
+          return Promise.resolve(jsonResponse(DEFAULT_PORTRAITS));
+        }
+        if (url === '/api/spin' && method === 'POST') {
+          return Promise.resolve(jsonResponse(DEFAULT_SPIN));
+        }
+        return Promise.resolve(jsonResponse({ error: 'No encontrado' }, 404));
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    const source = latestEventSource();
+
+    // El evento state inicial llega por SSE (diseño reel) y monta la escena;
+    // el giro empieza antes de que /api/state resuelva con diseño cards.
+    act(() => {
+      source.emit('state', BASE_SNAPSHOT);
+    });
+    await screen.findByTestId('reel');
+    act(() => {
+      source.emit('spin', { ...DEFAULT_SPIN, startedAt: Date.now() });
+    });
+    expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
+    const onDone = reelSpies.spinTo.mock.calls[0][2] as () => void;
+
+    await act(async () => {
+      resolveSnapshot(
+        jsonResponse({
+          ...BASE_SNAPSHOT,
+          settings: { ...BASE_SNAPSHOT.settings, design: 'cards' },
+        }),
+      );
+      await pendingState;
+    });
+
+    // Mientras el giro sigue, la escena reel no se sustituye por cards.
+    expect(screen.getByTestId('reel')).toBeTruthy();
+    expect(screen.queryByTestId('cards-stage')).toBeNull();
+    const button = screen.getByRole('button', { name: 'Girar' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+
+    act(() => {
+      onDone();
+    });
+
+    await screen.findByTestId('cards-stage');
+    expect(screen.queryByTestId('reel')).toBeNull();
+    expect(button.disabled).toBe(false);
+    expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
+  });
+
   it('cambio de diseño a mitad de giro se difiere hasta onDone y luego monta la escena nueva centrada', async () => {
     mockFetch();
     render(<App />);
@@ -1242,11 +1319,21 @@ describe('App', () => {
   });
 
   it.each([
-    { design: 'cards' as const, stage: 'cards-stage', click: 'cards-click' },
-    { design: 'slots' as const, stage: 'slot-stage', click: 'slots-click' },
+    {
+      design: 'cards' as const,
+      stage: 'cards-stage',
+      click: 'cards-click',
+      speed: 'cards-speed',
+    },
+    {
+      design: 'slots' as const,
+      stage: 'slot-stage',
+      click: 'slots-click',
+      speed: 'slots-speed',
+    },
   ])(
     'overlay con diseño $design: sin controles, oculto en reposo, clic en la escena gira y sin errores visibles',
-    async ({ design, stage, click }) => {
+    async ({ design, stage, click, speed }) => {
       window.history.replaceState({}, '', '/?overlay=1');
       const lastSpin: SpinEvent = {
         spinId: 'old',
@@ -1275,6 +1362,10 @@ describe('App', () => {
       expect(document.getElementById('pool-count')).toBeNull();
       expect(screen.queryByRole('heading', { name: 'Entity Roulette' })).toBeNull();
       expect(document.getElementById('result')?.textContent).toContain('The Shape');
+
+      // El overlay conecta onSpeed de la escena con el sonido del giro.
+      fireEvent.click(screen.getByTestId(speed));
+      expect(soundSpies.spinSpeed).toHaveBeenLastCalledWith(0.5);
 
       fireEvent.click(screen.getByTestId(click));
       await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));

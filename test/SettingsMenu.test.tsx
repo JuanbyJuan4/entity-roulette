@@ -68,6 +68,16 @@ describe('SettingsMenu selector Diseño', () => {
     expect(screen.getByRole('heading', { name: 'Killers' })).toBeTruthy();
   });
 
+  it('la sección Diseño aparece antes que Overlay de OBS en el DOM', () => {
+    renderMenu();
+
+    const design = screen.getByRole('heading', { name: 'Diseño' });
+    const overlay = screen.getByRole('heading', { name: 'Overlay de OBS' });
+    expect(
+      design.compareDocumentPosition(overlay) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('clic en Cartas llama a onSettings con design cards', () => {
     const { onSettings } = renderMenu();
 

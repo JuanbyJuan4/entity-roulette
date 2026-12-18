@@ -82,7 +82,9 @@ export default function App() {
 
       if (!initializedRef.current) {
         initializedRef.current = true;
-        setActiveDesign(snap.settings.design);
+        // Sincroniza la escena inicial con el diseño guardado para evitar montar
+        // Lootbox un instante de más, pero nunca la cambia con un giro en curso.
+        if (!spinningRef.current) setActiveDesign(snap.settings.design);
         setReelKillers(snap.killers);
         setResultValue(snap.lastSpin ? snap.lastSpin.winner : null);
         return;
