@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
   type ReactElement,
 } from 'react';
@@ -27,7 +28,13 @@ export interface SettingsMenuProps {
   onRestore: (name: string) => void;
   onReset: () => void;
   onSettings: (patch: Partial<Settings>) => void;
+  /** Reproduce un giro de muestra (fondo del giro y sonido del ganador) en esta ventana. */
+  onPreviewSound: (volume: number) => void;
 }
+
+
+/** Espera tras mover el control de volumen antes de guardarlo. */
+const VOLUME_SAVE_DELAY_MS = 250;
 
 function sourceText(snapshot: AppSnapshot): string {
   const saved = formatSavedAt(snapshot.savedAt, new Date());
@@ -114,6 +121,7 @@ export function SettingsMenu(props: SettingsMenuProps): ReactElement | null {
     onRestore,
     onReset,
     onSettings,
+    onPreviewSound,
   } = props;
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -122,7 +130,29 @@ export function SettingsMenu(props: SettingsMenuProps): ReactElement | null {
   const [copyLabel, setCopyLabel] = useState('Copiar');
 
   const overlayUrl = `${window.location.origin}/?overlay=1`;
-  const { revealSeconds, spinSeconds } = snapshot.settings;
+  const { revealSeconds, spinSeconds, volume } = snapshot.settings;
+  const [volumeDraft, setVolumeDraft] = useState(volume);
+  const volumeTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (volumeTimer.current === null) setVolumeDraft(volume);
+  }, [volume]);
+
+  useEffect(
+    () => () => {
+      if (volumeTimer.current !== null) window.clearTimeout(volumeTimer.current);
+    },
+    [],
+  );
+
+  const changeVolume = (next: number): void => {
+    setVolumeDraft(next);
+    if (volumeTimer.current !== null) window.clearTimeout(volumeTimer.current);
+    volumeTimer.current = window.setTimeout(() => {
+      volumeTimer.current = null;
+      onSettings({ volume: next });
+    }, VOLUME_SAVE_DELAY_MS);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -208,6 +238,38 @@ export function SettingsMenu(props: SettingsMenuProps): ReactElement | null {
               </div>
               <p className="hint">{revealHint(revealSeconds)}</p>
             </fieldset>
+            <div className="volume-field">
+              <div className="volume-head">
+                <label htmlFor={`${titleId}-volume`}>Volumen de los sonidos</label>
+                <output htmlFor={`${titleId}-volume`} id="volume-value">
+                  {volumeDraft === 0 ? 'Silencio' : `${volumeDraft} %`}
+                </output>
+              </div>
+              <div className="volume-row">
+                <input
+                  id={`${titleId}-volume`}
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={volumeDraft}
+                  style={{ '--fill': `${volumeDraft}%` } as CSSProperties}
+                  onChange={(event) => changeVolume(Number(event.target.value))}
+                />
+                <button
+                  type="button"
+                  id="preview-sound-btn"
+                  disabled={volumeDraft === 0}
+                  onClick={() => onPreviewSound(volumeDraft)}
+                >
+                  Probar
+                </button>
+              </div>
+              <p className="hint">
+                Suenan solo en el overlay. En OBS, activa «Controlar audio mediante OBS» en la
+                fuente Navegador para mezclarlos.
+              </p>
+            </div>
             <div className="url-row">
               <code id="overlay-url">{overlayUrl}</code>
               <button

@@ -350,7 +350,7 @@ describe('servidor HTTP', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
     });
 
     const sse = await openSse(`${baseUrl}/api/events`);
@@ -388,7 +388,7 @@ describe('servidor HTTP', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
     });
     expect(Object.keys(state.body as object).sort()).toEqual([
       'killers',
@@ -467,9 +467,9 @@ describe('servidor HTTP', () => {
 
     const saved = await postJson(`${server.baseUrl}/api/settings`, { revealSeconds: 20 });
     expect(saved.status).toBe(200);
-    expect((saved.body as AppSnapshot).settings).toEqual({ revealSeconds: 20, spinSeconds: 4 });
+    expect((saved.body as AppSnapshot).settings).toEqual({ revealSeconds: 20, spinSeconds: 4, volume: 60 });
 
-    for (const bad of [{}, { revealSeconds: -1 }, { revealSeconds: 500 }, { spinSeconds: 1 }, { spinSeconds: 'x' }]) {
+    for (const bad of [{}, { revealSeconds: -1 }, { revealSeconds: 500 }, { spinSeconds: 1 }, { volume: 101 }, { volume: 2.5 }, { spinSeconds: 'x' }]) {
       const res = await postJson(`${server.baseUrl}/api/settings`, bad);
       expect(res.status).toBe(400);
       expect(res.body).toEqual({ error: 'Ajustes inválidos' });
@@ -666,7 +666,7 @@ describe('servidor HTTP', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
     });
   });
 
@@ -684,6 +684,17 @@ describe('servidor HTTP', () => {
     expect(js.status).toBe(200);
     expect(js.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
     expect(await js.text()).toBe("console.log('ok');");
+
+    await writeFile(path.join(h.distDir, 'assets', 'f.ttf'), 'ttf');
+    await writeFile(path.join(h.distDir, 'assets', 's.wav'), 'wav');
+    for (const [file, type] of [
+      ['f.ttf', 'font/ttf'],
+      ['s.wav', 'audio/wav'],
+    ]) {
+      const res = await fetch(`${h.baseUrl}/assets/${file}`);
+      expect(res.headers.get('content-type')).toBe(type);
+      await res.text();
+    }
 
     const post = await fetch(`${h.baseUrl}/`, { method: 'POST' });
     expect(post.status).toBe(405);
@@ -827,7 +838,7 @@ describe('servidor HTTP', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
     });
   });
 });

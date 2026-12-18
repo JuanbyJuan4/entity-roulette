@@ -10,8 +10,8 @@ import {
   type ReactElement,
   type RefAttributes,
 } from 'react';
-import { easeOutCubic } from '../../shared/roulette';
-import { buildReel, offsetForSlot, portraitFor } from '../reel';
+import { easeOutQuart } from '../../shared/roulette';
+import { buildReel, offsetForSlot, portraitFor, slotAtOffset, spinTargetSlot } from '../reel';
 import { KillerCard } from './KillerCard';
 
 export interface LootReelHandle {
@@ -23,6 +23,10 @@ export interface LootReelProps {
   killers: string[];
   portraits: Record<string, string>;
   onClick?: () => void;
+  /** Se llama cada vez que una tarjeta nueva cruza la marca durante un giro. */
+  onTick?: () => void;
+  /** Velocidad relativa del giro en cada fotograma: 1 al arrancar, 0 al terminar. */
+  onSpeed?: (speed: number) => void;
 }
 
 const FALLBACK_VIEWPORT = 720;
@@ -47,7 +51,7 @@ function sameKillers(a: string[], b: string[]): boolean {
 
 export const LootReel: ForwardRefExoticComponent<LootReelProps & RefAttributes<LootReelHandle>> =
   forwardRef<LootReelHandle, LootReelProps>(function LootReel(
-    { killers, portraits, onClick },
+    { killers, portraits, onClick, onTick, onSpeed },
     ref,
   ): ReactElement {
     const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -67,6 +71,10 @@ export const LootReel: ForwardRefExoticComponent<LootReelProps & RefAttributes<L
     const currentSlotRef = useRef(initialLayout.targetSlot);
     const rafRef = useRef<number | null>(null);
     const onDoneRef = useRef<(() => void) | null>(null);
+    const onTickRef = useRef(onTick);
+    onTickRef.current = onTick;
+    const onSpeedRef = useRef(onSpeed);
+    onSpeedRef.current = onSpeed;
 
     const applyOffset = useCallback((next: number): void => {
       offsetRef.current = next;
@@ -142,21 +150,35 @@ export const LootReel: ForwardRefExoticComponent<LootReelProps & RefAttributes<L
 
         setHighlightedSlot(null);
         const from = offsetRef.current;
-        const target = layout.targetOffset;
+        // Siempre hacia adelante y recorriendo al menos SPIN_MIN_TRAVEL tarjetas.
+        const target = offsetForSlot(
+          spinTargetSlot(slotAtOffset(from, width), index, list.length),
+          width,
+        );
         onDoneRef.current = onDone;
         const startTime = performance.now();
+        let lastSlot = slotAtOffset(from, width);
 
         const step = (now: number): void => {
           const elapsed = now - startTime;
           const t = Math.max(0, Math.min(1, elapsed / durationMs));
 
           if (t < 1) {
-            applyOffset(from + (target - from) * easeOutCubic(t));
+            const next = from + (target - from) * easeOutQuart(t);
+            applyOffset(next);
+            // Derivada de easeOutQuart normalizada: 1 al arrancar, 0 al parar.
+            onSpeedRef.current?.((1 - t) ** 3);
+            const slot = slotAtOffset(next, viewportWidthRef.current);
+            if (slot !== lastSlot) {
+              lastSlot = slot;
+              onTickRef.current?.();
+            }
             rafRef.current = requestAnimationFrame(step);
             return;
           }
 
           rafRef.current = null;
+          onSpeedRef.current?.(0);
           const pending = flushPendingKillers();
           const finishList = pending ?? appliedKillersRef.current;
           if (finishList.length === 0) {

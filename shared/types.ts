@@ -22,12 +22,15 @@ export interface StoredSettings {
   revealSeconds: number | null;
   /** Segundos que dura el giro. */
   spinSeconds: number | null;
+  /** Volumen de los sonidos del overlay, de 0 (silencio) a 100. */
+  volume: number | null;
 }
 
 /** Ajustes efectivos que recibe la interfaz. */
 export interface Settings {
   revealSeconds: number;
   spinSeconds: number;
+  volume: number;
 }
 
 export interface PersistedState {

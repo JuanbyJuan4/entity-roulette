@@ -17,7 +17,7 @@ const BASE_SNAPSHOT: AppSnapshot = {
     active: true,
     custom: false,
   })),
-  settings: { revealSeconds: 10, spinSeconds: 4 },
+  settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
 };
 
 const PORTRAITS: Record<string, string> = {
@@ -202,7 +202,7 @@ describe('App + LootReel integración real', () => {
     installFetch(BASE_SNAPSHOT);
     const { container } = render(<App />);
 
-    await screen.findByRole('button', { name: 'GIRAR' });
+    await screen.findByRole('button', { name: 'Girar' });
     await waitFor(() => {
       expect(container.querySelectorAll('.killer-card').length).toBe(
         buildReel(BASE_SNAPSHOT.killers, 0, VIEWPORT).cards.length,
@@ -247,7 +247,7 @@ describe('App + LootReel integración real', () => {
     installFetch(BASE_SNAPSHOT);
     const { container } = render(<App />);
 
-    await screen.findByRole('button', { name: 'GIRAR' });
+    await screen.findByRole('button', { name: 'Girar' });
     await waitForCenteredWinner(container, BASE_SNAPSHOT.killers, 'The Trapper');
 
     act(() => {

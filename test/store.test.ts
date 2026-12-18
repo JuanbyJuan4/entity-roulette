@@ -30,7 +30,7 @@ describe('defaultPersistedState', () => {
       edits: { removed: [], custom: [] },
       lastRemote: null,
       lastSpin: null,
-      settings: { revealSeconds: null, spinSeconds: null },
+      settings: { revealSeconds: null, spinSeconds: null, volume: null },
     });
   });
 });
@@ -46,7 +46,7 @@ describe('parsePersistedState', () => {
       durationMs: 4000,
       startedAt: 1765000000000,
     },
-    settings: { revealSeconds: 20, spinSeconds: 6 },
+    settings: { revealSeconds: 20, spinSeconds: 6, volume: 60 },
   };
 
   it('conserva un estado válido', () => {
@@ -112,16 +112,16 @@ describe('parsePersistedState', () => {
 
 describe('parsePersistedState: ajustes', () => {
   it('descarta ajustes inválidos y acepta estados sin ajustes', () => {
-    expect(parsePersistedState({}).settings).toEqual({ revealSeconds: null, spinSeconds: null });
+    expect(parsePersistedState({}).settings).toEqual({ revealSeconds: null, spinSeconds: null, volume: null });
     expect(
-      parsePersistedState({ settings: { revealSeconds: -1, spinSeconds: 99 } }).settings,
-    ).toEqual({ revealSeconds: null, spinSeconds: null });
+      parsePersistedState({ settings: { revealSeconds: -1, spinSeconds: 99, volume: 101 } }).settings,
+    ).toEqual({ revealSeconds: null, spinSeconds: null, volume: null });
     expect(
       parsePersistedState({ settings: { revealSeconds: 2.5, spinSeconds: '5' } }).settings,
-    ).toEqual({ revealSeconds: null, spinSeconds: null });
+    ).toEqual({ revealSeconds: null, spinSeconds: null, volume: null });
     expect(
-      parsePersistedState({ settings: { revealSeconds: 0, spinSeconds: 8 } }).settings,
-    ).toEqual({ revealSeconds: 0, spinSeconds: 8 });
+      parsePersistedState({ settings: { revealSeconds: 0, spinSeconds: 8, volume: 60 } }).settings,
+    ).toEqual({ revealSeconds: 0, spinSeconds: 8, volume: 60 });
   });
 });
 
@@ -139,7 +139,7 @@ describe('savePersistedState / loadPersistedState', () => {
         durationMs: 4000,
         startedAt: 1765000000000,
       },
-      settings: { revealSeconds: 0, spinSeconds: null },
+      settings: { revealSeconds: 0, spinSeconds: null, volume: null },
     };
 
     await savePersistedState(file, state);
@@ -156,7 +156,7 @@ describe('savePersistedState / loadPersistedState', () => {
       edits: { removed: [], custom: [`killer ${index}`] },
       lastRemote: null,
       lastSpin: null,
-      settings: { revealSeconds: null, spinSeconds: null },
+      settings: { revealSeconds: null, spinSeconds: null, volume: null },
     }));
 
     await Promise.all(states.map((state) => savePersistedState(file, state)));
