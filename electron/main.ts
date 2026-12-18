@@ -4,6 +4,14 @@ import { createAppServer, type AppServer } from '../server/app-server';
 import { listenWithFallback } from '../server/port';
 import { startAutoUpdates, type AutoUpdates } from './updater';
 
+const APP_NAME = 'Entity Roulette';
+
+// La app se llamaba «Ruleta DBD». Electron nombra la carpeta de datos (ajustes,
+// lista de killers) según el nombre del producto, así que se fija la carpeta
+// anterior para que quien actualice no pierda nada. Debe ir antes del bloqueo
+// de instancia única, que también vive en esa carpeta.
+app.setPath('userData', path.join(app.getPath('appData'), 'Ruleta DBD'));
+
 let mainWindow: BrowserWindow | null = null;
 let appServer: AppServer | null = null;
 let updates: AutoUpdates | null = null;
@@ -66,7 +74,7 @@ if (!app.requestSingleInstanceLock()) {
             url = `http://127.0.0.1:${port}/`;
           } catch {
             dialog.showErrorBox(
-              'Ruleta DBD',
+              APP_NAME,
               'No se pudo iniciar el servidor local (puertos 5173–5183 ocupados).',
             );
             app.quit();
@@ -98,7 +106,7 @@ if (!app.requestSingleInstanceLock()) {
       } catch (error) {
         const detail = error instanceof Error && error.message ? `: ${error.message}` : '';
         dialog.showErrorBox(
-          'Ruleta DBD',
+          APP_NAME,
           `No se pudo iniciar la aplicación${detail}`,
         );
         app.quit();
@@ -106,7 +114,7 @@ if (!app.requestSingleInstanceLock()) {
     })
     .catch((error: unknown) => {
       const detail = error instanceof Error && error.message ? `: ${error.message}` : '';
-      dialog.showErrorBox('Ruleta DBD', `No se pudo iniciar la aplicación${detail}`);
+      dialog.showErrorBox(APP_NAME, `No se pudo iniciar la aplicación${detail}`);
       app.quit();
     });
 }

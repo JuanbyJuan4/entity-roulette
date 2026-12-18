@@ -1,6 +1,6 @@
 {
   "name": "ruleta-dbd",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Ruleta de killers de Dead by Daylight para streams",
@@ -23,7 +23,7 @@
   },
   "build": {
     "appId": "com.ruletadbd.app",
-    "productName": "Ruleta DBD",
+    "productName": "Entity Roulette",
     "files": [
       "dist/**",
       "dist-electron/**",

@@ -1,4 +1,4 @@
-# Ruleta DBD
+# Entity Roulette
 
 Reel animado tipo apertura de caja (lootbox) para elegir un killer aleatorio de Dead by Daylight en streams, que muestra la foto y el nombre de cada killer. Funciona como app de escritorio (Electron) y como app web local, con una lista de killers obtenida automáticamente, editable y persistente, y un overlay transparente usable como fuente de navegador en OBS.
 
@@ -90,7 +90,7 @@ Si `data/killers.json` se escribió a mano, ejecuta `npm run fetch:killers` con 
 npm run dist
 ```
 
-Genera un instalador NSIS para Windows x64 en `release/` (por ejemplo `release/Ruleta DBD Setup 1.0.0.exe`). El instalador no está firmado, por lo que Windows SmartScreen puede mostrar un aviso; elige **Más información → Ejecutar de todas formas** si confías en el origen.
+Genera un instalador NSIS para Windows x64 en `release/` (por ejemplo `release/Entity Roulette Setup 1.0.1.exe`). El instalador no está firmado, por lo que Windows SmartScreen puede mostrar un aviso; elige **Más información → Ejecutar de todas formas** si confías en el origen.
 
 ## Actualizaciones automáticas
 
@@ -113,4 +113,4 @@ Para publicar una versión nueva:
 
    El comando compila, genera el instalador y crea la Release `v1.1.0` en GitHub con el instalador, su `.blockmap` y `latest.yml`, que es el archivo que leen las apps instaladas para saber si hay una versión nueva.
 
-Para compartir la app con alguien por primera vez, pásale el enlace a la [última Release](https://github.com/JuanbyJuan4/ruleta-dbd/releases/latest) y que descargue el archivo `Ruleta-DBD-Setup-<versión>.exe`. A partir de ahí se actualiza sola.
+Para compartir la app con alguien por primera vez, pásale el enlace a la [última Release](https://github.com/JuanbyJuan4/ruleta-dbd/releases/latest) y que descargue el archivo `Entity-Roulette-Setup-<versión>.exe`. A partir de ahí se actualiza sola.
