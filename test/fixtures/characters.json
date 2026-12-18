@@ -1,0 +1,9 @@
+{
+  "0": { "id": "Dwight", "name": "Dwight Fairfield", "role": "survivor" },
+  "1": { "id": "Chuckles", "name": "The Trapper", "role": "killer" },
+  "2": { "id": "Nurse", "name": "The Nurse", "role": "killer" },
+  "3": { "id": "K27", "name": "The Onryō", "role": "killer" },
+  "4": { "id": "K45", "name": "The Terrifier", "role": "killer" },
+  "5": { "id": "K45b", "name": "  The Terrifier  ", "role": "killer" },
+  "6": { "id": "K99", "name": "The Twins", "role": "killer" }
+}
