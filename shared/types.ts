@@ -16,6 +16,8 @@ export interface SpinEvent {
   startedAt: number;
 }
 
+export type SpinDesign = 'reel' | 'cards' | 'slots';
+
 /** Ajustes guardados. `null` = usar el valor por defecto. */
 export interface StoredSettings {
   /** Segundos que el overlay deja ver al ganador; 0 = no se oculta. */
@@ -24,6 +26,8 @@ export interface StoredSettings {
   spinSeconds: number | null;
   /** Volumen de los sonidos del overlay, de 0 (silencio) a 100. */
   volume: number | null;
+  /** Diseño del sorteo; `null` = Lootbox (reel). */
+  design: SpinDesign | null;
 }
 
 /** Ajustes efectivos que recibe la interfaz. */
@@ -31,6 +35,7 @@ export interface Settings {
   revealSeconds: number;
   spinSeconds: number;
   volume: number;
+  design: SpinDesign;
 }
 
 export interface PersistedState {

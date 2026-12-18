@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NoKillersError, type KillerService } from './service';
 import {
+  isValidDesign,
   isValidRevealSeconds,
   isValidSpinSeconds,
   isValidVolume,
@@ -155,6 +156,10 @@ function parseSettingsPatch(value: unknown): Partial<StoredSettings> | null {
   if ('volume' in value) {
     if (!isValidVolume(value.volume)) return null;
     patch.volume = value.volume;
+  }
+  if ('design' in value) {
+    if (!isValidDesign(value.design)) return null;
+    patch.design = value.design;
   }
   return Object.keys(patch).length > 0 ? patch : null;
 }

@@ -69,7 +69,7 @@ const BASE_SNAPSHOT: AppSnapshot = {
   savedAt: null,
   lastSpin: null,
   roster: rosterOf(['The Trapper', 'The Nurse', 'The Shape']),
-  settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
+  settings: { revealSeconds: 10, spinSeconds: 4, volume: 60, design: 'reel' },
 };
 
 async function openMenu(): Promise<void> {
@@ -627,7 +627,7 @@ describe('App', () => {
 
   it('overlay: oculto en reposo, visible al girar y se oculta tras mostrar el ganador', async () => {
     window.history.replaceState({}, '', '/?overlay=1');
-    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0.05, spinSeconds: 4, volume: 60 } } });
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0.05, spinSeconds: 4, volume: 60, design: 'reel' } } });
     const view = render(<App />);
 
     await screen.findByTestId('reel');
@@ -657,7 +657,7 @@ describe('App', () => {
 
   it('overlay con tiempo visible "siempre" (0): el ganador se queda visible', async () => {
     window.history.replaceState({}, '', '/?overlay=1');
-    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0, spinSeconds: 4, volume: 60 } } });
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0, spinSeconds: 4, volume: 60, design: 'reel' } } });
     const view = render(<App />);
 
     await screen.findByTestId('reel');
