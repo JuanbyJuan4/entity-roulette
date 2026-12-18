@@ -558,17 +558,23 @@ html.overlay .winner-reveal {
   outline-offset: 2px;
 }
 
-/* Tiempo visible: control segmentado */
-.reveal-field {
+/* Tiempo visible y diseño: controles segmentados */
+.reveal-field,
+.design-field {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.reveal-field legend {
+.reveal-field legend,
+.design-field legend {
   padding: 0;
   margin-bottom: 0.55rem;
   font-size: 0.92rem;
+}
+
+.design-field .segmented {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .segmented {
@@ -1049,4 +1055,234 @@ div.roster-toggle {
 .app-version {
   margin-top: 1.5rem;
   text-align: right;
+}
+
+/* ---------- Escena de cartas ---------- */
+
+.cards-stage {
+  position: relative;
+  width: min(100%, 720px);
+  height: 260px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(240, 178, 74, 0.28);
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(179, 38, 38, 0.22), transparent 68%),
+    radial-gradient(ellipse at center, rgba(240, 178, 74, 0.06), transparent 70%),
+    #0b0b0b;
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.85),
+    0 0 24px rgba(192, 57, 43, 0.18);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cards-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112px;
+  height: 148px;
+  border-radius: 10px;
+  transform-origin: center bottom;
+  transition:
+    transform 320ms ease,
+    box-shadow 220ms ease;
+  will-change: transform;
+}
+
+.cards-stage.is-spinning .cards-card {
+  transition: none;
+}
+
+.cards-card-front .killer-card {
+  width: 100%;
+  height: 100%;
+}
+
+.cards-card.is-winner {
+  border: 1px solid var(--gold, #f0b24a);
+  box-shadow:
+    0 0 0 2px rgba(240, 178, 74, 0.55),
+    0 0 30px rgba(240, 178, 74, 0.55);
+}
+
+.cards-card-front.is-winner .killer-card {
+  border-color: transparent;
+}
+
+.cards-card-back {
+  border: 1px solid rgba(240, 178, 74, 0.3);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(240, 178, 74, 0.07) 0 6px,
+      transparent 6px 12px
+    ),
+    linear-gradient(180deg, #1b1414 0%, #0d0a0a 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+}
+
+.cards-card-back-pattern {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  background: radial-gradient(circle at 50% 50%, rgba(240, 178, 74, 0.08), transparent 65%);
+}
+
+html.overlay .cards-stage {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cards-card {
+    transition: none;
+  }
+}
+
+/* ---------- Escena de tragamonedas ---------- */
+
+.slot-stage {
+  position: relative;
+  width: min(100%, 720px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  border-radius: 14px;
+  border: 1px solid rgba(240, 178, 74, 0.28);
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(179, 38, 38, 0.22), transparent 68%),
+    radial-gradient(ellipse at center, rgba(240, 178, 74, 0.06), transparent 70%),
+    #0b0b0b;
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.85),
+    0 0 24px rgba(192, 57, 43, 0.18);
+  cursor: pointer;
+  user-select: none;
+}
+
+.slot-machine {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 2px solid rgba(240, 178, 74, 0.55);
+  background: linear-gradient(180deg, #1b1414 0%, #0d0a0a 100%);
+  box-shadow:
+    inset 0 0 24px rgba(0, 0, 0, 0.85),
+    0 0 22px rgba(240, 178, 74, 0.22);
+}
+
+.slot-reel {
+  position: relative;
+  width: 112px;
+  height: 180px;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 178, 74, 0.28);
+  background: #090707;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.9);
+}
+
+.slot-reel.is-winner {
+  border-color: #f0b24a;
+  box-shadow:
+    inset 0 0 18px rgba(0, 0, 0, 0.9),
+    0 0 18px rgba(240, 178, 74, 0.45);
+}
+
+.slot-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  will-change: transform;
+}
+
+.slot-cell {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 84px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.slot-cell .killer-card {
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  gap: 0;
+}
+
+.slot-cell .killer-card img,
+.slot-cell .killer-card-placeholder {
+  width: 100%;
+  height: 100%;
+}
+
+.slot-cell .killer-card-placeholder {
+  font-size: 1.4rem;
+}
+
+.slot-cell .killer-card-name {
+  display: none;
+}
+
+.slot-payline {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: rgba(240, 178, 74, 0.35);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.slot-payline::before,
+.slot-payline::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translateY(-50%) rotate(45deg);
+  background: rgba(240, 178, 74, 0.55);
+}
+
+.slot-payline::before {
+  left: -4px;
+}
+
+.slot-payline::after {
+  right: -4px;
+}
+
+.slot-payline.is-winner {
+  background: #f0b24a;
+  box-shadow:
+    0 0 10px rgba(240, 178, 74, 0.9),
+    0 0 22px rgba(240, 178, 74, 0.55);
+}
+
+.slot-payline.is-winner::before,
+.slot-payline.is-winner::after {
+  background: #f0b24a;
+  box-shadow: 0 0 8px rgba(240, 178, 74, 0.9);
+}
+
+html.overlay .slot-stage {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }

@@ -120,7 +120,7 @@ describe('init y refresco remoto', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60, design: 'reel' },
     });
   });
 
@@ -187,7 +187,7 @@ describe('init y refresco remoto', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60, design: 'reel' },
     });
   });
 
@@ -481,16 +481,66 @@ describe('roster y ajustes', () => {
     const events: AppEvent[] = [];
     h.service.subscribe((event) => events.push(event));
 
-    expect(h.service.getSnapshot().settings).toEqual({ revealSeconds: 10, spinSeconds: 4, volume: 60 });
+    expect(h.service.getSnapshot().settings).toEqual({
+      revealSeconds: 10,
+      spinSeconds: 4,
+      volume: 60,
+      design: 'reel',
+    });
 
     const snap = await h.service.updateSettings({ revealSeconds: 0, spinSeconds: 7, volume: 60 });
-    expect(snap.settings).toEqual({ revealSeconds: 0, spinSeconds: 7, volume: 60 });
+    expect(snap.settings).toEqual({ revealSeconds: 0, spinSeconds: 7, volume: 60, design: 'reel' });
     expect(events.at(-1)).toEqual({ type: 'state', snapshot: snap });
 
     const persisted = JSON.parse(await readFile(h.stateFile, 'utf8')) as PersistedState;
-    expect(persisted.settings).toEqual({ revealSeconds: 0, spinSeconds: 7, volume: 60 });
+    expect(persisted.settings).toEqual({
+      revealSeconds: 0,
+      spinSeconds: 7,
+      volume: 60,
+      design: null,
+    });
 
     const spin = await h.service.spin();
     expect(spin.durationMs).toBe(7000);
+  });
+
+  it('updateSettings guarda design, emite estado y lo persiste en disco', async () => {
+    const h = await mkService();
+    await ready(h);
+    const events: AppEvent[] = [];
+    h.service.subscribe((event) => events.push(event));
+
+    const snap = await h.service.updateSettings({ design: 'cards' });
+    expect(snap.settings).toEqual({ revealSeconds: 10, spinSeconds: 4, volume: 60, design: 'cards' });
+    expect(events.at(-1)).toEqual({ type: 'state', snapshot: snap });
+
+    const persisted = JSON.parse(await readFile(h.stateFile, 'utf8')) as PersistedState;
+    expect(persisted.settings).toEqual({
+      revealSeconds: null,
+      spinSeconds: null,
+      volume: null,
+      design: 'cards',
+    });
+  });
+
+  it('un estado persistido viejo sin design arranca con design reel', async () => {
+    const h = await mkService();
+    await writeFile(
+      h.stateFile,
+      JSON.stringify({
+        edits: { removed: [], custom: [] },
+        lastRemote: null,
+        lastSpin: null,
+        settings: { revealSeconds: 0, spinSeconds: 7, volume: 30 },
+      }),
+    );
+    await ready(h);
+
+    expect(h.service.getSnapshot().settings).toEqual({
+      revealSeconds: 0,
+      spinSeconds: 7,
+      volume: 30,
+      design: 'reel',
+    });
   });
 });

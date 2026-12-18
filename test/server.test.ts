@@ -352,7 +352,7 @@ describe('servidor HTTP', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60, design: 'reel' },
     });
 
     const sse = await openSse(`${baseUrl}/api/events`);
@@ -390,7 +390,7 @@ describe('servidor HTTP', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60, design: 'reel' },
     });
     expect(Object.keys(state.body as object).sort()).toEqual([
       'killers',
@@ -504,7 +504,7 @@ describe('servidor HTTP', () => {
 
     const saved = await postJson(`${server.baseUrl}/api/settings`, { revealSeconds: 20 });
     expect(saved.status).toBe(200);
-    expect((saved.body as AppSnapshot).settings).toEqual({ revealSeconds: 20, spinSeconds: 4, volume: 60 });
+    expect((saved.body as AppSnapshot).settings).toEqual({ revealSeconds: 20, spinSeconds: 4, volume: 60, design: 'reel' });
 
     for (const bad of [{}, { revealSeconds: -1 }, { revealSeconds: 500 }, { spinSeconds: 1 }, { volume: 101 }, { volume: 2.5 }, { spinSeconds: 'x' }]) {
       const res = await postJson(`${server.baseUrl}/api/settings`, bad);
@@ -514,6 +514,30 @@ describe('servidor HTTP', () => {
 
     const wrongMethod = await httpJson(`${server.baseUrl}/api/settings`);
     expect(wrongMethod.status).toBe(405);
+  });
+
+  it('POST /api/settings guarda design, valida valores y lo expone en el snapshot', async () => {
+    const { baseUrl } = await startServer();
+
+    for (const bad of [{ design: 'box' }, { design: '' }, { design: 3 }]) {
+      const res = await postJson(`${baseUrl}/api/settings`, bad);
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: 'Ajustes inválidos' });
+    }
+
+    const saved = await postJson(`${baseUrl}/api/settings`, { design: 'slots' });
+    expect(saved.status).toBe(200);
+    expect((saved.body as AppSnapshot).settings).toEqual({
+      revealSeconds: 10,
+      spinSeconds: 4,
+      volume: 60,
+      design: 'slots',
+    });
+
+    const state = await httpJson(`${baseUrl}/api/state`);
+    expect((state.body as AppSnapshot).settings.design).toBe('slots');
+    const killers = await httpJson(`${baseUrl}/api/killers`);
+    expect((killers.body as AppSnapshot).settings.design).toBe('slots');
   });
 
   it('aplica ediciones por HTTP, valida cuerpos y persiste tras reiniciar en otro puerto', async () => {
@@ -703,7 +727,7 @@ describe('servidor HTTP', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60, design: 'reel' },
     });
   });
 
@@ -875,7 +899,7 @@ describe('servidor HTTP', () => {
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
       roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
-      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
+      settings: { revealSeconds: 10, spinSeconds: 4, volume: 60, design: 'reel' },
     });
   });
 });

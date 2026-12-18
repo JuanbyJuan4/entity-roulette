@@ -10,6 +10,16 @@ const reelSpies = vi.hoisted(() => ({
   hasOnTick: vi.fn(),
 }));
 
+const cardsSpies = vi.hoisted(() => ({
+  centerOn: vi.fn(),
+  spinTo: vi.fn(),
+}));
+
+const slotsSpies = vi.hoisted(() => ({
+  centerOn: vi.fn(),
+  spinTo: vi.fn(),
+}));
+
 const soundSpies = vi.hoisted(() => ({
   setVolume: vi.fn(),
   preload: vi.fn(),
@@ -59,6 +69,88 @@ vi.mock('../src/components/LootReel', async () => {
   return { LootReel: MockLootReel };
 });
 
+vi.mock('../src/components/CardsStage', async () => {
+  const React = await import('react');
+
+  const MockCardsStage = React.forwardRef<
+    unknown,
+    {
+      killers: string[];
+      portraits: Record<string, string>;
+      onClick?: () => void;
+      onSpeed?: (speed: number) => void;
+    }
+  >(function MockCardsStage(props, ref) {
+    React.useImperativeHandle(ref, () => ({
+      centerOn: (winner: string | null) => cardsSpies.centerOn(winner),
+      spinTo: (winner: string, durationMs: number, onDone: () => void) =>
+        cardsSpies.spinTo(winner, durationMs, onDone),
+    }));
+    return React.createElement(
+      'div',
+      { 'data-testid': 'cards-stage' },
+      props.killers.join('|'),
+      props.onClick
+        ? React.createElement(
+            'button',
+            { 'data-testid': 'cards-click', onClick: props.onClick },
+            'click cards',
+          )
+        : null,
+      props.onSpeed
+        ? React.createElement(
+            'button',
+            { 'data-testid': 'cards-speed', onClick: () => props.onSpeed?.(0.5) },
+            'speed cards',
+          )
+        : null,
+    );
+  });
+
+  return { CardsStage: MockCardsStage };
+});
+
+vi.mock('../src/components/SlotMachineStage', async () => {
+  const React = await import('react');
+
+  const MockSlotMachineStage = React.forwardRef<
+    unknown,
+    {
+      killers: string[];
+      portraits: Record<string, string>;
+      onClick?: () => void;
+      onSpeed?: (speed: number) => void;
+    }
+  >(function MockSlotMachineStage(props, ref) {
+    React.useImperativeHandle(ref, () => ({
+      centerOn: (winner: string | null) => slotsSpies.centerOn(winner),
+      spinTo: (winner: string, durationMs: number, onDone: () => void) =>
+        slotsSpies.spinTo(winner, durationMs, onDone),
+    }));
+    return React.createElement(
+      'div',
+      { 'data-testid': 'slot-stage' },
+      props.killers.join('|'),
+      props.onClick
+        ? React.createElement(
+            'button',
+            { 'data-testid': 'slots-click', onClick: props.onClick },
+            'click slots',
+          )
+        : null,
+      props.onSpeed
+        ? React.createElement(
+            'button',
+            { 'data-testid': 'slots-speed', onClick: () => props.onSpeed?.(0.5) },
+            'speed slots',
+          )
+        : null,
+    );
+  });
+
+  return { SlotMachineStage: MockSlotMachineStage };
+});
+
 function rosterOf(killers: string[]): AppSnapshot['roster'] {
   return killers.map((name) => ({ name, active: true, custom: false }));
 }
@@ -69,7 +161,7 @@ const BASE_SNAPSHOT: AppSnapshot = {
   savedAt: null,
   lastSpin: null,
   roster: rosterOf(['The Trapper', 'The Nurse', 'The Shape']),
-  settings: { revealSeconds: 10, spinSeconds: 4, volume: 60 },
+  settings: { revealSeconds: 10, spinSeconds: 4, volume: 60, design: 'reel' },
 };
 
 async function openMenu(): Promise<void> {
@@ -143,12 +235,13 @@ interface MockFetchOptions {
 
 function mockFetch(options: MockFetchOptions = {}) {
   const snapshot = options.snapshot ?? BASE_SNAPSHOT;
+  let current = snapshot;
   const fetchMock = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url =
         typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const method = init?.method ?? 'GET';
-      if (url === '/api/state') return jsonResponse(snapshot);
+      if (url === '/api/state') return jsonResponse(current);
       if (url === '/portraits/index.json') {
         if (options.portraits === 'error') {
           return jsonResponse({ error: 'No encontrado' }, 404);
@@ -164,11 +257,25 @@ function mockFetch(options: MockFetchOptions = {}) {
         }
         return jsonResponse(options.spinResponse ?? DEFAULT_SPIN);
       }
-      if ((url.startsWith('/api/killers') || url === '/api/settings') && method === 'POST') {
+      if (url === '/api/settings' && method === 'POST') {
         if (options.postError) {
           return jsonResponse(options.postError.body, options.postError.status);
         }
-        return jsonResponse(options.postSnapshot ?? snapshot);
+        if (options.postSnapshot) {
+          current = options.postSnapshot;
+          return jsonResponse(current);
+        }
+        const patch = init?.body
+          ? (JSON.parse(String(init.body)) as Partial<AppSnapshot['settings']>)
+          : {};
+        current = { ...current, settings: { ...current.settings, ...patch } };
+        return jsonResponse(current);
+      }
+      if (url.startsWith('/api/killers') && method === 'POST') {
+        if (options.postError) {
+          return jsonResponse(options.postError.body, options.postError.status);
+        }
+        return jsonResponse(options.postSnapshot ?? current);
       }
       return jsonResponse({ error: 'No encontrado' }, 404);
     },
@@ -196,6 +303,10 @@ beforeEach(() => {
   reelSpies.centerOn.mockClear();
   reelSpies.spinTo.mockClear();
   reelSpies.hasOnTick.mockClear();
+  cardsSpies.centerOn.mockClear();
+  cardsSpies.spinTo.mockClear();
+  slotsSpies.centerOn.mockClear();
+  slotsSpies.spinTo.mockClear();
   for (const spy of Object.values(soundSpies)) spy.mockClear();
 });
 
@@ -627,7 +738,7 @@ describe('App', () => {
 
   it('overlay: oculto en reposo, visible al girar y se oculta tras mostrar el ganador', async () => {
     window.history.replaceState({}, '', '/?overlay=1');
-    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0.05, spinSeconds: 4, volume: 60 } } });
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0.05, spinSeconds: 4, volume: 60, design: 'reel' } } });
     const view = render(<App />);
 
     await screen.findByTestId('reel');
@@ -657,7 +768,7 @@ describe('App', () => {
 
   it('overlay con tiempo visible "siempre" (0): el ganador se queda visible', async () => {
     window.history.replaceState({}, '', '/?overlay=1');
-    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0, spinSeconds: 4, volume: 60 } } });
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0, spinSeconds: 4, volume: 60, design: 'reel' } } });
     const view = render(<App />);
 
     await screen.findByTestId('reel');
@@ -923,4 +1034,345 @@ describe('App', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ajustes' }));
   });
+
+  it('diseño por defecto Lootbox: snapshot con design reel monta solo el reel', async () => {
+    mockFetch({
+      snapshot: { ...BASE_SNAPSHOT, settings: { ...BASE_SNAPSHOT.settings, design: 'reel' } },
+    });
+    render(<App />);
+
+    await screen.findByTestId('reel');
+    expect(screen.queryByTestId('cards-stage')).toBeNull();
+    expect(screen.queryByTestId('slot-stage')).toBeNull();
+  });
+
+  it('diseño guardado Cartas: monta cards-stage y centra en el ganador actual', async () => {
+    const lastSpin: SpinEvent = {
+      spinId: 'old',
+      winner: 'The Shape',
+      winnerIndex: 2,
+      durationMs: 4000,
+      startedAt: Date.now() - 10_000,
+    };
+    mockFetch({
+      snapshot: {
+        ...BASE_SNAPSHOT,
+        lastSpin,
+        settings: { ...BASE_SNAPSHOT.settings, design: 'cards' },
+      },
+    });
+    render(<App />);
+
+    await screen.findByTestId('cards-stage');
+    expect(screen.queryByTestId('reel')).toBeNull();
+    expect(screen.queryByTestId('slot-stage')).toBeNull();
+    await waitFor(() => expect(cardsSpies.centerOn).toHaveBeenCalledWith('The Shape'));
+    expect(reelSpies.centerOn).not.toHaveBeenCalled();
+  });
+
+  it('diseño guardado Tragamonedas: monta slot-stage y centra en el ganador actual', async () => {
+    const lastSpin: SpinEvent = {
+      spinId: 'old',
+      winner: 'The Shape',
+      winnerIndex: 2,
+      durationMs: 4000,
+      startedAt: Date.now() - 10_000,
+    };
+    mockFetch({
+      snapshot: {
+        ...BASE_SNAPSHOT,
+        lastSpin,
+        settings: { ...BASE_SNAPSHOT.settings, design: 'slots' },
+      },
+    });
+    render(<App />);
+
+    await screen.findByTestId('slot-stage');
+    expect(screen.queryByTestId('reel')).toBeNull();
+    expect(screen.queryByTestId('cards-stage')).toBeNull();
+    await waitFor(() => expect(slotsSpies.centerOn).toHaveBeenCalledWith('The Shape'));
+    expect(reelSpies.centerOn).not.toHaveBeenCalled();
+  });
+
+  it('giro en Cartas: SSE spin llama cardsSpies.spinTo, onDone muestra resultado y habilita botón', async () => {
+    mockFetch({
+      snapshot: { ...BASE_SNAPSHOT, settings: { ...BASE_SNAPSHOT.settings, design: 'cards' } },
+    });
+    render(<App />);
+    const button = (await screen.findByRole('button', {
+      name: 'Girar',
+    })) as HTMLButtonElement;
+    await screen.findByTestId('cards-stage');
+
+    act(() => {
+      latestEventSource().emit('spin', { ...DEFAULT_SPIN, startedAt: Date.now() });
+    });
+
+    expect(button.disabled).toBe(true);
+    expect(cardsSpies.spinTo).toHaveBeenCalledTimes(1);
+    const [target, duration, onDone] = cardsSpies.spinTo.mock.calls[0] as [
+      string,
+      number,
+      () => void,
+    ];
+    expect(target).toBe('The Nurse');
+    expect(duration).toBeGreaterThan(0);
+    expect(duration).toBeLessThanOrEqual(4000);
+    expect(reelSpies.spinTo).not.toHaveBeenCalled();
+
+    act(() => {
+      onDone();
+    });
+
+    const result = document.getElementById('result');
+    expect(result?.textContent).toContain('The Nurse');
+    expect(result?.querySelector('img')?.getAttribute('src')).toBe('/portraits/the-nurse.png');
+    expect(button.disabled).toBe(false);
+  });
+
+  it('giro en Tragamonedas: SSE spin llama slotsSpies.spinTo, onDone muestra resultado y habilita botón', async () => {
+    mockFetch({
+      snapshot: { ...BASE_SNAPSHOT, settings: { ...BASE_SNAPSHOT.settings, design: 'slots' } },
+    });
+    render(<App />);
+    const button = (await screen.findByRole('button', {
+      name: 'Girar',
+    })) as HTMLButtonElement;
+    await screen.findByTestId('slot-stage');
+
+    act(() => {
+      latestEventSource().emit('spin', { ...DEFAULT_SPIN, startedAt: Date.now() });
+    });
+
+    expect(button.disabled).toBe(true);
+    expect(slotsSpies.spinTo).toHaveBeenCalledTimes(1);
+    const [target, duration, onDone] = slotsSpies.spinTo.mock.calls[0] as [
+      string,
+      number,
+      () => void,
+    ];
+    expect(target).toBe('The Nurse');
+    expect(duration).toBeGreaterThan(0);
+    expect(duration).toBeLessThanOrEqual(4000);
+    expect(reelSpies.spinTo).not.toHaveBeenCalled();
+
+    act(() => {
+      onDone();
+    });
+
+    const result = document.getElementById('result');
+    expect(result?.textContent).toContain('The Nurse');
+    expect(result?.querySelector('img')?.getAttribute('src')).toBe('/portraits/the-nurse.png');
+    expect(button.disabled).toBe(false);
+  });
+
+  it('cambio desde Ajustes: Cartas y Tragamonedas guardan design y cambian la escena', async () => {
+    const fetchMock = mockFetch();
+    render(<App />);
+    await screen.findByTestId('reel');
+    await openMenu();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Cartas' }));
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => url === '/api/settings');
+      expect(call?.[1]).toMatchObject({
+        method: 'POST',
+        body: JSON.stringify({ design: 'cards' }),
+      });
+    });
+    await screen.findByTestId('cards-stage');
+    expect(screen.queryByTestId('reel')).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Tragamonedas' }));
+    await waitFor(() => {
+      const bodies = fetchMock.mock.calls
+        .filter(([url]) => url === '/api/settings')
+        .map(([, init]) => (init as RequestInit).body);
+      expect(bodies).toContain(JSON.stringify({ design: 'slots' }));
+    });
+    await screen.findByTestId('slot-stage');
+    expect(screen.queryByTestId('cards-stage')).toBeNull();
+  });
+
+  it('cambio por SSE en reposo: design slots desmonta reel, monta slot-stage y centra en el ganador actual', async () => {
+    const lastSpin: SpinEvent = {
+      spinId: 'old',
+      winner: 'The Shape',
+      winnerIndex: 2,
+      durationMs: 4000,
+      startedAt: Date.now() - 10_000,
+    };
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, lastSpin } });
+    render(<App />);
+    await screen.findByTestId('reel');
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith('The Shape'));
+
+    act(() => {
+      latestEventSource().emit('state', {
+        ...BASE_SNAPSHOT,
+        lastSpin,
+        settings: { ...BASE_SNAPSHOT.settings, design: 'slots' },
+      } satisfies AppSnapshot);
+    });
+
+    await screen.findByTestId('slot-stage');
+    expect(screen.queryByTestId('reel')).toBeNull();
+    await waitFor(() => expect(slotsSpies.centerOn).toHaveBeenCalledWith('The Shape'));
+  });
+
+  it('spin SSE antes de que resuelva el snapshot inicial no deja la app atascada ni cambia la escena en giro', async () => {
+    let resolveSnapshot!: (response: Response) => void;
+    const pendingState = new Promise<Response>((resolve) => {
+      resolveSnapshot = resolve;
+    });
+    const fetchMock = vi.fn(
+      (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        const method = init?.method ?? 'GET';
+        if (url === '/api/state') return pendingState;
+        if (url === '/portraits/index.json') {
+          return Promise.resolve(jsonResponse(DEFAULT_PORTRAITS));
+        }
+        if (url === '/api/spin' && method === 'POST') {
+          return Promise.resolve(jsonResponse(DEFAULT_SPIN));
+        }
+        return Promise.resolve(jsonResponse({ error: 'No encontrado' }, 404));
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    const source = latestEventSource();
+
+    // El evento state inicial llega por SSE (diseño reel) y monta la escena;
+    // el giro empieza antes de que /api/state resuelva con diseño cards.
+    act(() => {
+      source.emit('state', BASE_SNAPSHOT);
+    });
+    await screen.findByTestId('reel');
+    act(() => {
+      source.emit('spin', { ...DEFAULT_SPIN, startedAt: Date.now() });
+    });
+    expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
+    const onDone = reelSpies.spinTo.mock.calls[0][2] as () => void;
+
+    await act(async () => {
+      resolveSnapshot(
+        jsonResponse({
+          ...BASE_SNAPSHOT,
+          settings: { ...BASE_SNAPSHOT.settings, design: 'cards' },
+        }),
+      );
+      await pendingState;
+    });
+
+    // Mientras el giro sigue, la escena reel no se sustituye por cards.
+    expect(screen.getByTestId('reel')).toBeTruthy();
+    expect(screen.queryByTestId('cards-stage')).toBeNull();
+    const button = screen.getByRole('button', { name: 'Girar' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+
+    act(() => {
+      onDone();
+    });
+
+    await screen.findByTestId('cards-stage');
+    expect(screen.queryByTestId('reel')).toBeNull();
+    expect(button.disabled).toBe(false);
+    expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('cambio de diseño a mitad de giro se difiere hasta onDone y luego monta la escena nueva centrada', async () => {
+    mockFetch();
+    render(<App />);
+    const button = (await screen.findByRole('button', {
+      name: 'Girar',
+    })) as HTMLButtonElement;
+    await screen.findByTestId('reel');
+
+    act(() => {
+      latestEventSource().emit('spin', { ...DEFAULT_SPIN, startedAt: Date.now() });
+    });
+    expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
+    const onDone = reelSpies.spinTo.mock.calls[0][2] as () => void;
+
+    act(() => {
+      latestEventSource().emit('state', {
+        ...BASE_SNAPSHOT,
+        settings: { ...BASE_SNAPSHOT.settings, design: 'cards' },
+      } satisfies AppSnapshot);
+    });
+
+    expect(screen.getByTestId('reel')).toBeTruthy();
+    expect(screen.queryByTestId('cards-stage')).toBeNull();
+    expect(button.disabled).toBe(true);
+
+    act(() => {
+      onDone();
+    });
+
+    await screen.findByTestId('cards-stage');
+    expect(screen.queryByTestId('reel')).toBeNull();
+    expect(button.disabled).toBe(false);
+    await waitFor(() => expect(cardsSpies.centerOn).toHaveBeenCalledWith('The Nurse'));
+  });
+
+  it.each([
+    {
+      design: 'cards' as const,
+      stage: 'cards-stage',
+      click: 'cards-click',
+      speed: 'cards-speed',
+    },
+    {
+      design: 'slots' as const,
+      stage: 'slot-stage',
+      click: 'slots-click',
+      speed: 'slots-speed',
+    },
+  ])(
+    'overlay con diseño $design: sin controles, oculto en reposo, clic en la escena gira y sin errores visibles',
+    async ({ design, stage, click, speed }) => {
+      window.history.replaceState({}, '', '/?overlay=1');
+      const lastSpin: SpinEvent = {
+        spinId: 'old',
+        winner: 'The Shape',
+        winnerIndex: 2,
+        durationMs: 4000,
+        startedAt: Date.now() - 10_000,
+      };
+      const fetchMock = mockFetch({
+        snapshot: {
+          ...BASE_SNAPSHOT,
+          lastSpin,
+          settings: { ...BASE_SNAPSHOT.settings, design },
+        },
+        spinError: { status: 409, body: { error: 'No hay killers en la ruleta' } },
+      });
+      const view = render(<App />);
+
+      await screen.findByTestId(stage);
+      expect(document.documentElement.classList.contains('overlay')).toBe(true);
+      expect(document.body.classList.contains('overlay')).toBe(true);
+      const app = view.container.querySelector('.app') as HTMLElement;
+      expect(app.classList.contains('overlay-hidden')).toBe(true);
+      expect(document.getElementById('panel')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Girar' })).toBeNull();
+      expect(document.getElementById('pool-count')).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Entity Roulette' })).toBeNull();
+      expect(document.getElementById('result')?.textContent).toContain('The Shape');
+
+      // El overlay conecta onSpeed de la escena con el sonido del giro.
+      fireEvent.click(screen.getByTestId(speed));
+      expect(soundSpies.spinSpeed).toHaveBeenLastCalledWith(0.5);
+
+      fireEvent.click(screen.getByTestId(click));
+      await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
 });

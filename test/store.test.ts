@@ -30,7 +30,7 @@ describe('defaultPersistedState', () => {
       edits: { removed: [], custom: [] },
       lastRemote: null,
       lastSpin: null,
-      settings: { revealSeconds: null, spinSeconds: null, volume: null },
+      settings: { revealSeconds: null, spinSeconds: null, volume: null, design: null },
     });
   });
 });
@@ -46,7 +46,7 @@ describe('parsePersistedState', () => {
       durationMs: 4000,
       startedAt: 1765000000000,
     },
-    settings: { revealSeconds: 20, spinSeconds: 6, volume: 60 },
+    settings: { revealSeconds: 20, spinSeconds: 6, volume: 60, design: 'cards' },
   };
 
   it('conserva un estado válido', () => {
@@ -112,16 +112,37 @@ describe('parsePersistedState', () => {
 
 describe('parsePersistedState: ajustes', () => {
   it('descarta ajustes inválidos y acepta estados sin ajustes', () => {
-    expect(parsePersistedState({}).settings).toEqual({ revealSeconds: null, spinSeconds: null, volume: null });
+    expect(parsePersistedState({}).settings).toEqual({
+      revealSeconds: null,
+      spinSeconds: null,
+      volume: null,
+      design: null,
+    });
     expect(
       parsePersistedState({ settings: { revealSeconds: -1, spinSeconds: 99, volume: 101 } }).settings,
-    ).toEqual({ revealSeconds: null, spinSeconds: null, volume: null });
+    ).toEqual({ revealSeconds: null, spinSeconds: null, volume: null, design: null });
     expect(
       parsePersistedState({ settings: { revealSeconds: 2.5, spinSeconds: '5' } }).settings,
-    ).toEqual({ revealSeconds: null, spinSeconds: null, volume: null });
+    ).toEqual({ revealSeconds: null, spinSeconds: null, volume: null, design: null });
     expect(
       parsePersistedState({ settings: { revealSeconds: 0, spinSeconds: 8, volume: 60 } }).settings,
-    ).toEqual({ revealSeconds: 0, spinSeconds: 8, volume: 60 });
+    ).toEqual({ revealSeconds: 0, spinSeconds: 8, volume: 60, design: null });
+  });
+
+  it('acepta diseños válidos y guarda el diseño elegido', () => {
+    expect(parsePersistedState({ settings: { design: 'cards' } }).settings.design).toBe('cards');
+    expect(parsePersistedState({ settings: { design: 'slots' } }).settings.design).toBe('slots');
+    expect(parsePersistedState({ settings: { design: 'reel' } }).settings.design).toBe('reel');
+  });
+
+  it('descarta diseños inválidos y estados viejos sin design', () => {
+    for (const bad of ['box', '', 3, null, true]) {
+      expect(parsePersistedState({ settings: { design: bad } }).settings.design).toBeNull();
+    }
+    expect(
+      parsePersistedState({ settings: { revealSeconds: 0, spinSeconds: 8, volume: 60 } }).settings
+        .design,
+    ).toBeNull();
   });
 });
 
@@ -139,7 +160,7 @@ describe('savePersistedState / loadPersistedState', () => {
         durationMs: 4000,
         startedAt: 1765000000000,
       },
-      settings: { revealSeconds: 0, spinSeconds: null, volume: null },
+      settings: { revealSeconds: 0, spinSeconds: null, volume: null, design: 'slots' },
     };
 
     await savePersistedState(file, state);
@@ -156,7 +177,7 @@ describe('savePersistedState / loadPersistedState', () => {
       edits: { removed: [], custom: [`killer ${index}`] },
       lastRemote: null,
       lastSpin: null,
-      settings: { revealSeconds: null, spinSeconds: null, volume: null },
+      settings: { revealSeconds: null, spinSeconds: null, volume: null, design: null },
     }));
 
     await Promise.all(states.map((state) => savePersistedState(file, state)));

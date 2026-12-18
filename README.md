@@ -1,6 +1,6 @@
 # Entity Roulette
 
-Reel animado tipo apertura de caja (lootbox) para elegir un killer aleatorio de Dead by Daylight en streams. Muestra la foto y el nombre de cada killer, y se integra con OBS como un overlay transparente.
+Ruleta de killers de Dead by Daylight para streams: elige un killer aleatorio y muestra su foto y su nombre. Puedes ver el sorteo con tres diseños: **Lootbox** (reel animado tipo apertura de caja), **Cartas** y **Tragamonedas**; el sorteo y el resultado con foto + nombre son los mismos. Se integra con OBS como un overlay transparente.
 
 ## Descarga e instalación
 
@@ -16,7 +16,7 @@ La app busca versiones nuevas en las [Releases de GitHub](https://github.com/Jua
 ## Cómo se usa
 
 1. Pulsa **Girar** o la **barra espaciadora**.
-2. El reel recorre las tarjetas con la foto y el nombre de los killers, frena y se detiene en el elegido.
+2. La escena del diseño elegido recorre las tarjetas con la foto y el nombre de los killers, frena y se detiene en el elegido.
 3. El resultado muestra la **foto grande y el nombre** del killer.
 
 La lista de killers se actualiza automáticamente al abrir la app si hay conexión a internet. Si no hay conexión, se usa la última lista guardada o la lista incluida con la app. Tus cambios y ajustes se guardan y se conservan entre sesiones y actualizaciones. Si un killer nuevo todavía no tiene retrato, se muestra con sus iniciales.
@@ -25,6 +25,7 @@ La lista de killers se actualiza automáticamente al abrir la app si hay conexi�
 
 Con el botón **Ajustes** (arriba a la derecha) puedes configurar:
 
+- **Diseño:** elige entre **Lootbox** (reel tipo apertura de caja), **Cartas** y **Tragamonedas**. El diseño se usa a la vez en la ventana y en el overlay y se guarda con tus ajustes.
 - **Overlay de OBS**
   - **Tiempo visible del ganador:** 5, 10, 20, 30 segundos o **Siempre** (10 s por defecto). Con **Siempre**, el ganador se queda en pantalla hasta el siguiente giro.
   - **Volumen de los sonidos:** de 0 % (silencio) a 100 %. El botón **Probar** reproduce un giro de muestra con el sonido del ganador.
@@ -50,9 +51,9 @@ Si dejas la ruleta sin ningún killer, **Girar** se desactiva hasta que vuelvas 
 5. Marca **Fondo transparente** y activa **Actualizar cuando esté activa**.
 6. Opcional: activa **Controlar audio mediante OBS** en las propiedades de la fuente para que los sonidos aparezcan en el mezclador de audio de OBS.
 
-El overlay no muestra nada en reposo: al empezar un giro aparece el reel y, debajo, el ganador con su foto y su nombre. Se oculta cuando pasa el tiempo visible que hayas elegido en **Ajustes** (o permanece hasta el siguiente giro con la opción **Siempre**). No muestra panel, botones ni fondo.
+El overlay no muestra nada en reposo: al empezar un giro aparece la escena del diseño elegido y, debajo, el ganador con su foto y su nombre. El overlay usa el mismo diseño elegido en **Ajustes**. Se oculta cuando pasa el tiempo visible que hayas elegido en **Ajustes** (o permanece hasta el siguiente giro con la opción **Siempre**). No muestra panel, botones ni fondo.
 
-- **Girar desde el overlay:** haz clic en el reel o pulsa la barra espaciadora.
+- **Girar desde el overlay:** haz clic en la escena o pulsa la barra espaciadora.
 - **Sonidos:** el overlay reproduce una música de ambiente de terror con un fundido al empezar el giro y un golpe musical al revelar al ganador. Suenan solo en el overlay (no en la ventana de la app) y su volumen se ajusta en **Ajustes**.
 - **URL:** usa la URL exacta que muestra **Ajustes**. Si el puerto 5173 está ocupado, la app usa otro y la URL cambia. La URL es estable y no necesita token.
 - El overlay requiere que la app esté abierta.

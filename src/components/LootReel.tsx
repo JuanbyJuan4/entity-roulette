@@ -12,12 +12,10 @@ import {
 } from 'react';
 import { easeOutQuart } from '../../shared/roulette';
 import { buildReel, offsetForSlot, portraitFor, slotAtOffset, spinTargetSlot } from '../reel';
+import type { SpinStageHandle } from '../stage';
 import { KillerCard } from './KillerCard';
 
-export interface LootReelHandle {
-  spinTo(winner: string, durationMs: number, onDone: () => void): void;
-  centerOn(winner: string | null): void;
-}
+export type LootReelHandle = SpinStageHandle;
 
 export interface LootReelProps {
   killers: string[];

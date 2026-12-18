@@ -9,13 +9,19 @@ import {
   type ReactElement,
 } from 'react';
 import { MAX_SPIN_SECONDS, MIN_SPIN_SECONDS } from '../../shared/settings';
-import type { AppSnapshot, RosterEntry, Settings } from '../../shared/types';
+import type { AppSnapshot, RosterEntry, Settings, SpinDesign } from '../../shared/types';
 import { formatSavedAt } from '../format';
 import { portraitFor } from '../reel';
 import { initials } from './KillerCard';
 
 /** Opciones de tiempo visible del ganador en el overlay (0 = siempre). */
 export const REVEAL_CHOICES = [5, 10, 20, 30, 0] as const;
+
+const DESIGN_CHOICES: ReadonlyArray<{ value: SpinDesign; label: string }> = [
+  { value: 'reel', label: 'Lootbox' },
+  { value: 'cards', label: 'Cartas' },
+  { value: 'slots', label: 'Tragamonedas' },
+];
 
 export interface SettingsMenuProps {
   open: boolean;
@@ -218,6 +224,30 @@ export function SettingsMenu(props: SettingsMenuProps): ReactElement | null {
         </header>
 
         <div className="menu-body">
+          <section className="menu-section design-section" aria-labelledby={`${titleId}-design`}>
+            <h3 id={`${titleId}-design`}>Diseño</h3>
+            <fieldset className="design-field">
+              <legend>Diseño del sorteo</legend>
+              <div className="segmented">
+                {DESIGN_CHOICES.map((choice) => (
+                  <label key={choice.value} className="segment">
+                    <input
+                      type="radio"
+                      name="design"
+                      value={choice.value}
+                      checked={snapshot.settings.design === choice.value}
+                      onChange={() => onSettings({ design: choice.value })}
+                    />
+                    <span>{choice.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <p className="hint">
+              Elige cómo se ve el sorteo en la ventana y en el overlay.
+            </p>
+          </section>
+
           <section className="menu-section" aria-labelledby={`${titleId}-obs`}>
             <h3 id={`${titleId}-obs`}>Overlay de OBS</h3>
             <fieldset className="reveal-field">
