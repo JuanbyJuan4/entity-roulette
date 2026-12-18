@@ -12,6 +12,12 @@ const BASE_SNAPSHOT: AppSnapshot = {
   source: 'seed',
   savedAt: null,
   lastSpin: null,
+  roster: ['The Trapper', 'The Nurse', 'The Shape'].map((name) => ({
+    name,
+    active: true,
+    custom: false,
+  })),
+  settings: { revealSeconds: 10, spinSeconds: 4 },
 };
 
 const PORTRAITS: Record<string, string> = {
@@ -134,6 +140,9 @@ function installFetch(initial: AppSnapshot) {
         current = {
           ...current,
           killers: current.killers.filter((killer) => killer !== body.name),
+          roster: current.roster.map((entry) =>
+            entry.name === body.name ? { ...entry, active: false } : entry,
+          ),
         };
         return jsonResponse(current);
       }
@@ -212,12 +221,9 @@ describe('App + LootReel integración real', () => {
 
     expect(container.querySelectorAll('.killer-card.highlight').length).toBe(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar The Trapper' }));
-    await waitFor(() => {
-      expect(document.getElementById('killer-list')?.textContent).not.toContain(
-        'The Trapper',
-      );
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'The Trapper: en la ruleta' }));
+    await screen.findByRole('button', { name: 'The Trapper: fuera' });
     // La lista del reel se difiere durante el giro.
     expect(container.querySelectorAll('.killer-card').length).toBe(
       buildReel(BASE_SNAPSHOT.killers, 0, VIEWPORT).cards.length,

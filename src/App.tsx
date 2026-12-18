@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppSnapshot, SpinEvent } from '../shared/types';
+import type { AppSnapshot, Settings, SpinEvent } from '../shared/types';
 import {
   addCustom,
   fetchPortraits,
@@ -7,10 +7,12 @@ import {
   removeKiller,
   requestSpin,
   resetKillers,
+  restoreKiller,
+  saveSettings,
   subscribeEvents,
 } from './api';
 import { LootReel, type LootReelHandle } from './components/LootReel';
-import { ManagePanel } from './components/ManagePanel';
+import { SettingsMenu } from './components/SettingsMenu';
 import { WinnerReveal } from './components/WinnerReveal';
 import { portraitFor } from './reel';
 
@@ -28,6 +30,10 @@ export default function App() {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // En el overlay solo se muestra algo desde que empieza un giro.
+  const [overlayShown, setOverlayShown] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const reelRef = useRef<LootReelHandle | null>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
@@ -77,6 +83,7 @@ export default function App() {
     (spin: SpinEvent): void => {
       spinningRef.current = true;
       setSpinning(true);
+      setOverlayShown(true);
       setResultValue(null);
 
       const remaining = spin.durationMs - (Date.now() - spin.startedAt);
@@ -162,6 +169,15 @@ export default function App() {
     reelRef.current?.centerOn(winner);
   }, [snapshot, reelKillers, result, spinning]);
 
+  // Segundos que el overlay deja ver al ganador (0 = hasta el siguiente giro).
+  const revealSeconds = snapshot?.settings.revealSeconds ?? 10;
+
+  useEffect(() => {
+    if (!overlay || !overlayShown || spinning || revealSeconds === 0) return;
+    const timer = window.setTimeout(() => setOverlayShown(false), revealSeconds * 1000);
+    return () => window.clearTimeout(timer);
+  }, [overlay, overlayShown, spinning, revealSeconds]);
+
   const handleSpin = useCallback(async (): Promise<void> => {
     const current = snapshotRef.current;
     if (!current || current.killers.length === 0) return;
@@ -207,6 +223,41 @@ export default function App() {
     [applySnapshot],
   );
 
+  const handleRestore = useCallback(
+    (name: string): void => {
+      setError(null);
+      void restoreKiller(name)
+        .then((snap) => {
+          applySnapshot(snap);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(errorText(err, 'No se pudo volver a meter el killer'));
+        });
+    },
+    [applySnapshot],
+  );
+
+  const handleSettings = useCallback(
+    (patch: Partial<Settings>): void => {
+      setError(null);
+      void saveSettings(patch)
+        .then((snap) => {
+          applySnapshot(snap);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(errorText(err, 'No se pudieron guardar los ajustes'));
+        });
+    },
+    [applySnapshot],
+  );
+
+  const closeMenu = useCallback((): void => {
+    setMenuOpen(false);
+    menuButtonRef.current?.focus();
+  }, []);
+
   const handleReset = useCallback((): void => {
     setError(null);
     void resetKillers()
@@ -222,6 +273,7 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.code !== 'Space' || event.repeat) return;
+      if (menuOpen) return;
       const target = event.target;
       if (target instanceof HTMLElement) {
         const tag = target.tagName;
@@ -240,7 +292,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleSpin]);
+  }, [handleSpin, menuOpen]);
 
   if (!snapshot) {
     if (overlay) return null;
@@ -258,7 +310,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={overlay && !overlayShown ? 'app overlay-hidden' : 'app'}>
       <LootReel
         ref={reelRef}
         killers={reelKillers}
@@ -287,12 +339,35 @@ export default function App() {
             </button>
             <span id="pool-count">{snapshot.killers.length} killers</span>
           </div>
-          <ManagePanel
+          <button
+            ref={menuButtonRef}
+            type="button"
+            id="menu-btn"
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M3 5h14M3 10h14M3 15h14" />
+            </svg>
+            Ajustes
+          </button>
+          {error && !menuOpen ? (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          ) : null}
+          <SettingsMenu
+            open={menuOpen}
             snapshot={snapshot}
+            portraits={portraits}
             error={error}
+            onClose={closeMenu}
             onAdd={handleAdd}
             onRemove={handleRemove}
+            onRestore={handleRestore}
             onReset={handleReset}
+            onSettings={handleSettings}
           />
         </>
       ) : null}

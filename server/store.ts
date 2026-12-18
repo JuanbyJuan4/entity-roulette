@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { norm } from '../shared/killers';
+import { defaultStoredSettings, parseStoredSettings } from '../shared/settings';
 import type { KillerEdits, LastRemote, PersistedState, SeedData, SpinEvent } from '../shared/types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -62,6 +63,7 @@ export function defaultPersistedState(): PersistedState {
     edits: { removed: [], custom: [] },
     lastRemote: null,
     lastSpin: null,
+    settings: defaultStoredSettings(),
   };
 }
 
@@ -71,6 +73,7 @@ export function parsePersistedState(raw: unknown): PersistedState {
     edits: parseEdits(raw.edits),
     lastRemote: parseLastRemote(raw.lastRemote),
     lastSpin: parseLastSpin(raw.lastSpin),
+    settings: parseStoredSettings(raw.settings),
   };
 }
 

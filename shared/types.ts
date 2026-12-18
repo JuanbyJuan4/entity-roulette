@@ -16,10 +16,32 @@ export interface SpinEvent {
   startedAt: number;
 }
 
+/** Ajustes guardados. `null` = usar el valor por defecto. */
+export interface StoredSettings {
+  /** Segundos que el overlay deja ver al ganador; 0 = no se oculta. */
+  revealSeconds: number | null;
+  /** Segundos que dura el giro. */
+  spinSeconds: number | null;
+}
+
+/** Ajustes efectivos que recibe la interfaz. */
+export interface Settings {
+  revealSeconds: number;
+  spinSeconds: number;
+}
+
 export interface PersistedState {
   edits: KillerEdits;
   lastRemote: LastRemote | null;
   lastSpin: SpinEvent | null;
+  settings: StoredSettings;
+}
+
+/** Un killer conocido: los activos están en la ruleta; los personalizados se pueden borrar. */
+export interface RosterEntry {
+  name: string;
+  active: boolean;
+  custom: boolean;
 }
 
 export type KillerSource = 'remote' | 'cache' | 'seed';
@@ -29,6 +51,8 @@ export interface AppSnapshot {
   source: KillerSource;
   savedAt: string | null;
   lastSpin: SpinEvent | null;
+  roster: RosterEntry[];
+  settings: Settings;
 }
 
 export type AppEvent =

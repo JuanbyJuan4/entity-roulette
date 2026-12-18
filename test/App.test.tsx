@@ -38,12 +38,23 @@ vi.mock('../src/components/LootReel', async () => {
   return { LootReel: MockLootReel };
 });
 
+function rosterOf(killers: string[]): AppSnapshot['roster'] {
+  return killers.map((name) => ({ name, active: true, custom: false }));
+}
+
 const BASE_SNAPSHOT: AppSnapshot = {
   killers: ['The Trapper', 'The Nurse', 'The Shape'],
   source: 'seed',
   savedAt: null,
   lastSpin: null,
+  roster: rosterOf(['The Trapper', 'The Nurse', 'The Shape']),
+  settings: { revealSeconds: 10, spinSeconds: 4 },
 };
+
+async function openMenu(): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }));
+  await screen.findByRole('dialog', { name: 'Ajustes' });
+}
 
 const DEFAULT_PORTRAITS: Record<string, string> = {
   'the trapper': '/portraits/the-trapper.png',
@@ -129,7 +140,7 @@ function mockFetch(options: MockFetchOptions = {}) {
         }
         return jsonResponse(options.spinResponse ?? DEFAULT_SPIN);
       }
-      if (url.startsWith('/api/killers') && method === 'POST') {
+      if ((url.startsWith('/api/killers') || url === '/api/settings') && method === 'POST') {
         if (options.postError) {
           return jsonResponse(options.postError.body, options.postError.status);
         }
@@ -297,7 +308,7 @@ describe('App', () => {
     await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
   });
 
-  it('barra espaciadora ignorada en input y botones del panel', async () => {
+  it('barra espaciadora ignorada en inputs, botones y con el menú abierto', async () => {
     const fetchMock = mockFetch();
     render(
       <>
@@ -311,10 +322,12 @@ describe('App', () => {
     input.focus();
     fireEvent.keyDown(input, { code: 'Space' });
 
-    const removeButton = screen.getByRole('button', { name: 'Quitar The Shape' });
-    removeButton.focus();
-    fireEvent.keyDown(removeButton, { code: 'Space' });
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Restaurar lista' }), {
+    await openMenu();
+    fireEvent.keyDown(window, { code: 'Space' });
+    const toggle = screen.getByRole('button', { name: 'The Shape: en la ruleta' });
+    toggle.focus();
+    fireEvent.keyDown(toggle, { code: 'Space' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Restaurar lista original' }), {
       code: 'Space',
     });
     fireEvent.keyDown(document.getElementById('copy-overlay-btn') as HTMLButtonElement, {
@@ -582,13 +595,80 @@ describe('App', () => {
     expect(document.body.classList.contains('overlay')).toBe(false);
   });
 
+  it('overlay: oculto en reposo, visible al girar y se oculta tras mostrar el ganador', async () => {
+    window.history.replaceState({}, '', '/?overlay=1');
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0.05, spinSeconds: 4 } } });
+    const view = render(<App />);
+
+    await screen.findByTestId('reel');
+    const app = view.container.querySelector('.app') as HTMLElement;
+    expect(app.classList.contains('overlay-hidden')).toBe(true);
+
+    act(() => {
+      latestEventSource().emit('spin', {
+        spinId: 's-ov',
+        winner: 'The Nurse',
+        winnerIndex: 1,
+        durationMs: 4000,
+        startedAt: Date.now(),
+      } satisfies SpinEvent);
+    });
+    expect(app.classList.contains('overlay-hidden')).toBe(false);
+
+    const [, , onDone] = reelSpies.spinTo.mock.calls[0] as [string, number, () => void];
+    act(() => {
+      onDone();
+    });
+    expect(app.classList.contains('overlay-hidden')).toBe(false);
+    expect(document.getElementById('result')?.textContent).toContain('The Nurse');
+
+    await waitFor(() => expect(app.classList.contains('overlay-hidden')).toBe(true));
+  });
+
+  it('overlay con tiempo visible "siempre" (0): el ganador se queda visible', async () => {
+    window.history.replaceState({}, '', '/?overlay=1');
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, settings: { revealSeconds: 0, spinSeconds: 4 } } });
+    const view = render(<App />);
+
+    await screen.findByTestId('reel');
+    const app = view.container.querySelector('.app') as HTMLElement;
+    act(() => {
+      latestEventSource().emit('spin', {
+        spinId: 's-ov0',
+        winner: 'The Nurse',
+        winnerIndex: 1,
+        durationMs: 4000,
+        startedAt: Date.now(),
+      } satisfies SpinEvent);
+    });
+    const [, , onDone] = reelSpies.spinTo.mock.calls[0] as [string, number, () => void];
+    act(() => {
+      onDone();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(app.classList.contains('overlay-hidden')).toBe(false);
+  });
+
+  it('la app normal nunca se oculta', async () => {
+    mockFetch();
+    const view = render(<App />);
+    await screen.findByTestId('reel');
+    const app = view.container.querySelector('.app') as HTMLElement;
+    expect(app.classList.contains('overlay-hidden')).toBe(false);
+  });
+
   it('agrega un killer desde el panel y actualiza reel y panel', async () => {
     const updated: AppSnapshot = {
       ...BASE_SNAPSHOT,
       killers: ['The Trapper', 'The Nurse', 'The Shape', 'Nuevo'],
+      roster: [
+        ...BASE_SNAPSHOT.roster,
+        { name: 'Nuevo', active: true, custom: true },
+      ],
     };
     const fetchMock = mockFetch({ postSnapshot: updated });
     render(<App />);
+    await openMenu();
 
     const input = (await screen.findByPlaceholderText(
       'Nombre del killer',
@@ -615,8 +695,9 @@ describe('App', () => {
     const fetchMock = mockFetch();
     render(<App />);
     await screen.findByRole('button', { name: 'GIRAR' });
+    await openMenu();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar The Shape' }));
+    fireEvent.click(screen.getByRole('button', { name: 'The Shape: en la ruleta' }));
     await waitFor(() => {
       const call = fetchMock.mock.calls.find(([url]) => url === '/api/killers/remove');
       expect(call).toBeTruthy();
@@ -626,7 +707,7 @@ describe('App', () => {
       });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Restaurar lista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar lista original' }));
     await waitFor(() => {
       const call = fetchMock.mock.calls.find(([url]) => url === '/api/killers/reset');
       expect(call).toBeTruthy();
@@ -638,6 +719,7 @@ describe('App', () => {
     mockFetch({ postError: { status: 500, body: { error: 'Fallo' } } });
     render(<App />);
     await screen.findByRole('button', { name: 'GIRAR' });
+    await openMenu();
 
     const input = document.getElementById('add-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Nuevo' } });
@@ -650,17 +732,70 @@ describe('App', () => {
     expect(document.getElementById('panel-error')?.getAttribute('role')).toBe('alert');
   });
 
-  it('muestra error de giro en #panel-error en modo control', async () => {
+  it('muestra el error de giro en la pantalla principal', async () => {
     mockFetch({ spinError: { status: 409, body: { error: 'No hay killers en la ruleta' } } });
     render(<App />);
     const button = await screen.findByRole('button', { name: 'GIRAR' });
 
     fireEvent.click(button);
 
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('No hay killers en la ruleta');
+  });
+
+  it('menú: volver a meter un killer quitado y guardar ajustes', async () => {
+    const withRemoved: AppSnapshot = {
+      ...BASE_SNAPSHOT,
+      killers: ['The Trapper', 'The Shape'],
+      roster: [
+        { name: 'The Trapper', active: true, custom: false },
+        { name: 'The Nurse', active: false, custom: false },
+        { name: 'The Shape', active: true, custom: false },
+      ],
+    };
+    const fetchMock = mockFetch({ snapshot: withRemoved });
+    render(<App />);
+    await openMenu();
+
+    expect(document.getElementById('roster-count')?.textContent).toBe('2 de 3 en la ruleta');
+    fireEvent.click(screen.getByRole('button', { name: 'The Nurse: fuera' }));
     await waitFor(() => {
-      const panelError = document.getElementById('panel-error');
-      expect(panelError?.textContent).toBe('No hay killers en la ruleta');
+      const call = fetchMock.mock.calls.find(([url]) => url === '/api/killers/restore');
+      expect(call?.[1]).toMatchObject({ method: 'POST', body: JSON.stringify({ name: 'The Nurse' }) });
     });
-    expect(document.getElementById('panel-error')?.getAttribute('role')).toBe('alert');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Siempre' }));
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => url === '/api/settings');
+      expect(call?.[1]).toMatchObject({ body: JSON.stringify({ revealSeconds: 0 }) });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Más tiempo' }));
+    await waitFor(() => {
+      const bodies = fetchMock.mock.calls
+        .filter(([url]) => url === '/api/settings')
+        .map(([, init]) => (init as RequestInit).body);
+      expect(bodies).toContain(JSON.stringify({ spinSeconds: 5 }));
+    });
+  });
+
+  it('menú: filtra killers y se cierra con Escape devolviendo el foco', async () => {
+    mockFetch();
+    render(<App />);
+    await openMenu();
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar killer' }), {
+      target: { value: 'nur' },
+    });
+    expect(document.getElementById('killer-list')?.textContent).toBe('The Nurse');
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar killer' }), {
+      target: { value: 'zzz' },
+    });
+    expect(screen.getByText('Ningún killer coincide con «zzz».')).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ajustes' }));
   });
 });

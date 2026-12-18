@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NoKillersError, type KillerService } from './service';
+import { isValidRevealSeconds, isValidSpinSeconds } from '../shared/settings';
+import type { StoredSettings } from '../shared/types';
 
 const MAX_BODY_BYTES = 10_240;
 const HEARTBEAT_MS = 15_000;
@@ -135,6 +137,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function parseSettingsPatch(value: unknown): Partial<StoredSettings> | null {
+  if (!isRecord(value)) return null;
+  const patch: Partial<StoredSettings> = {};
+  if ('revealSeconds' in value) {
+    if (!isValidRevealSeconds(value.revealSeconds)) return null;
+    patch.revealSeconds = value.revealSeconds;
+  }
+  if ('spinSeconds' in value) {
+    if (!isValidSpinSeconds(value.spinSeconds)) return null;
+    patch.spinSeconds = value.spinSeconds;
+  }
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
 function handleEvents(
   service: KillerService,
   req: IncomingMessage,
@@ -221,7 +237,8 @@ export function createApiHandler(
         return;
       }
       case '/api/killers/custom':
-      case '/api/killers/remove': {
+      case '/api/killers/remove':
+      case '/api/killers/restore': {
         if (method !== 'POST') {
           methodNotAllowed();
           return;
@@ -235,10 +252,13 @@ export function createApiHandler(
           sendJson(res, 400, { error: 'Cuerpo inválido' });
           return;
         }
+        const name = body.value.name;
         const snapshot =
           pathname === '/api/killers/custom'
-            ? await service.addCustom(body.value.name)
-            : await service.remove(body.value.name);
+            ? await service.addCustom(name)
+            : pathname === '/api/killers/restore'
+              ? await service.restore(name)
+              : await service.remove(name);
         sendJson(res, 200, snapshot);
         return;
       }
@@ -250,6 +270,24 @@ export function createApiHandler(
         req.resume();
         const snapshot = await service.reset();
         sendJson(res, 200, snapshot);
+        return;
+      }
+      case '/api/settings': {
+        if (method !== 'POST') {
+          methodNotAllowed();
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.ok) {
+          sendJson(res, body.status, { error: 'Cuerpo inválido' });
+          return;
+        }
+        const patch = parseSettingsPatch(body.value);
+        if (!patch) {
+          sendJson(res, 400, { error: 'Ajustes inválidos' });
+          return;
+        }
+        sendJson(res, 200, await service.updateSettings(patch));
         return;
       }
       case '/api/spin': {
