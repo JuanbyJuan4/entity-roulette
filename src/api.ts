@@ -1,4 +1,4 @@
-import type { AppEvent, AppSnapshot, SpinEvent } from '../shared/types';
+import type { AppEvent, AppSnapshot, Settings, SpinEvent } from '../shared/types';
 
 async function readError(res: Response, fallback: string): Promise<string> {
   try {
@@ -102,4 +102,14 @@ export function subscribeEvents(onEvent: (event: AppEvent) => void): () => void 
   return () => {
     source.close();
   };
+}
+
+export async function restoreKiller(name: string): Promise<AppSnapshot> {
+  const res = await fetch('/api/killers/restore', postInit({ name }));
+  return parseSnapshot(res, 'No se pudo volver a meter el killer');
+}
+
+export async function saveSettings(patch: Partial<Settings>): Promise<AppSnapshot> {
+  const res = await fetch('/api/settings', postInit(patch));
+  return parseSnapshot(res, 'No se pudieron guardar los ajustes');
 }

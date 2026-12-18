@@ -100,106 +100,19 @@ html.overlay body {
 
 html.overlay .app {
   background: transparent;
+  /* El reel queda fijo arriba: el ganador aparece debajo sin desplazarlo. */
+  justify-content: flex-start;
+  transition: opacity 400ms ease;
+}
+
+html.overlay .app.overlay-hidden {
+  opacity: 0;
 }
 
 html.overlay #spin-btn,
 html.overlay #pool-count,
-html.overlay #panel {
+html.overlay #menu-btn {
   display: none;
-}
-
-#panel {
-  width: min(100%, 560px);
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 1px solid #2e2e2e;
-  border-radius: 12px;
-  background: #181818;
-}
-
-#panel h2 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-#add-form {
-  display: flex;
-  gap: 0.5rem;
-}
-
-#add-input {
-  flex: 1;
-  min-width: 0;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid #3a3a3a;
-  border-radius: 8px;
-  background: #101010;
-  color: inherit;
-  font: inherit;
-}
-
-#panel button {
-  padding: 0.5rem 0.85rem;
-  border: 1px solid #3a3a3a;
-  border-radius: 8px;
-  background: #242424;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-#panel button:hover {
-  background: #303030;
-}
-
-#killer-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  max-height: 240px;
-  overflow-y: auto;
-}
-
-#killer-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-#status {
-  color: #9e9e9e;
-  font-size: 0.9rem;
-}
-
-#overlay-box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid #2e2e2e;
-  font-size: 0.9rem;
-}
-
-#overlay-url {
-  padding: 0.25rem 0.45rem;
-  border-radius: 6px;
-  background: #101010;
-  word-break: break-all;
-}
-
-#panel-error {
-  color: #ff6b6b;
-  background: rgba(192, 57, 43, 0.15);
-  border: 1px solid rgba(255, 107, 107, 0.4);
-  border-radius: 8px;
-  padding: 0.6rem 1rem;
 }
 
 /* Lootbox reel */
@@ -391,4 +304,505 @@ html.overlay .reel-viewport {
 
 html.overlay .winner-reveal {
   background: transparent;
+}
+
+/* ---------- Menú de ajustes ---------- */
+
+:root {
+  --blood: #8e1d1d;
+  --blood-hot: #b32626;
+  --gold: #f0b24a;
+  --bone: #e6dccb;
+  --ash: #8a7f74;
+  --pit: #120d0d;
+  --pit-raised: #1b1313;
+  --display: Bahnschrift, 'DIN Alternate', 'Arial Narrow', system-ui, sans-serif;
+}
+
+#menu-btn {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.95rem;
+  border: 1px solid rgba(230, 220, 203, 0.18);
+  border-radius: 6px;
+  background: rgba(18, 13, 13, 0.7);
+  color: var(--bone);
+  font: 600 0.95rem/1 var(--display);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+#menu-btn svg {
+  width: 1rem;
+  height: 1rem;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  fill: none;
+}
+
+#menu-btn:hover {
+  border-color: rgba(240, 178, 74, 0.55);
+}
+
+.menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+.menu-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 3, 3, 0.62);
+  animation: scrim-in 200ms ease-out;
+}
+
+.menu {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(100vw, 30rem);
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgba(142, 29, 29, 0.22), transparent 60%),
+    var(--pit);
+  border-left: 1px solid rgba(142, 29, 29, 0.55);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.55);
+  color: var(--bone);
+  animation: menu-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes menu-in {
+  from {
+    transform: translateX(2.5rem);
+    opacity: 0;
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 1.5rem 1rem;
+}
+
+.menu-head h2 {
+  margin: 0;
+  font: 700 1.9rem/1 var(--display);
+  font-stretch: condensed;
+  letter-spacing: 0.01em;
+}
+
+.menu-close {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ash);
+  cursor: pointer;
+}
+
+.menu-close svg {
+  width: 1rem;
+  height: 1rem;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.menu-close:hover {
+  color: var(--bone);
+  background: rgba(230, 220, 203, 0.06);
+}
+
+.menu-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 1.5rem 2rem;
+  scrollbar-color: rgba(142, 29, 29, 0.7) transparent;
+}
+
+.menu-section {
+  padding: 1.25rem 0;
+  border-top: 1px solid rgba(230, 220, 203, 0.08);
+}
+
+.menu-section h3 {
+  margin: 0 0 0.85rem;
+  font: 600 1.15rem/1.2 var(--display);
+  color: var(--bone);
+}
+
+.hint {
+  margin: 0.55rem 0 0;
+  color: var(--ash);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.menu :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Tiempo visible: control segmentado */
+.reveal-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reveal-field legend {
+  padding: 0;
+  margin-bottom: 0.55rem;
+  font-size: 0.92rem;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border: 1px solid rgba(230, 220, 203, 0.14);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segment {
+  position: relative;
+}
+
+.segment input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.segment span {
+  display: block;
+  padding: 0.6rem 0;
+  text-align: center;
+  font: 600 0.95rem/1 var(--display);
+  color: var(--ash);
+  border-left: 1px solid rgba(230, 220, 203, 0.1);
+}
+
+.segment:first-child span {
+  border-left: 0;
+}
+
+.segment input:checked + span {
+  background: var(--blood);
+  color: #fff;
+}
+
+.segment input:hover:not(:checked) + span {
+  color: var(--bone);
+  background: rgba(230, 220, 203, 0.05);
+}
+
+.segment input:focus-visible + span {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.url-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+#overlay-url {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--bone);
+  font-size: 0.85rem;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.menu button:not(.roster-toggle):not(.roster-delete):not(.menu-close):not(.link-btn) {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid rgba(230, 220, 203, 0.18);
+  border-radius: 6px;
+  background: var(--pit-raised);
+  color: var(--bone);
+  font: 600 0.9rem/1 var(--display);
+  cursor: pointer;
+}
+
+.menu button:not(.roster-toggle):not(.roster-delete):not(.menu-close):not(.link-btn):hover:not(:disabled) {
+  border-color: rgba(240, 178, 74, 0.55);
+}
+
+.menu button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Duración del giro */
+.stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.92rem;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.menu .stepper button {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  font-size: 1.2rem;
+}
+
+#spin-seconds {
+  min-width: 3.5rem;
+  text-align: center;
+  font: 700 1.6rem/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+#spin-seconds small {
+  font-size: 0.9rem;
+  color: var(--ash);
+}
+
+/* Killers: cuadrícula de retratos */
+.roster-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.roster-head h3 {
+  margin-bottom: 0;
+}
+
+#roster-count {
+  color: var(--ash);
+  font: 500 0.9rem/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.roster-search,
+#add-input {
+  width: 100%;
+  margin-top: 0.85rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(230, 220, 203, 0.16);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--bone);
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+.roster-search::placeholder,
+#add-input::placeholder {
+  color: var(--ash);
+}
+
+.roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr));
+  gap: 0.6rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roster-tile {
+  position: relative;
+}
+
+.roster-toggle {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 1px solid rgba(230, 220, 203, 0.08);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0b0808;
+  color: var(--ash);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.roster-toggle img,
+.roster-initials {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  filter: grayscale(1) brightness(0.38);
+  transition: filter 220ms ease;
+}
+
+.roster-initials {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 35%, #2a1d1d, #120d0d 75%);
+  font: 700 1.4rem/1 var(--display);
+  color: var(--gold);
+}
+
+.roster-name {
+  padding: 0.35rem 0.25rem 0.45rem;
+  font: 500 0.72rem/1.15 var(--display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roster-tile.is-active .roster-toggle {
+  border-color: rgba(240, 178, 74, 0.75);
+  box-shadow: 0 0 14px rgba(240, 178, 74, 0.18);
+  color: var(--bone);
+}
+
+.roster-tile.is-active .roster-toggle img,
+.roster-tile.is-active .roster-initials {
+  filter: none;
+}
+
+button.roster-toggle:hover {
+  border-color: rgba(240, 178, 74, 0.45);
+}
+
+button.roster-toggle:hover img {
+  filter: grayscale(0.4) brightness(0.75);
+}
+
+.roster-tile.is-active button.roster-toggle:hover {
+  border-color: var(--blood-hot);
+}
+
+div.roster-toggle {
+  cursor: default;
+}
+
+.roster-delete {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(10, 6, 6, 0.85);
+  color: var(--bone);
+  cursor: pointer;
+}
+
+.roster-delete svg {
+  width: 0.65rem;
+  height: 0.65rem;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.roster-delete:hover {
+  background: var(--blood);
+}
+
+.roster-empty {
+  margin: 1rem 0 0;
+  color: var(--ash);
+  font-size: 0.9rem;
+}
+
+.add-form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+  margin-top: 1rem;
+}
+
+.add-form #add-input {
+  margin-top: 0;
+}
+
+.roster-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+  color: var(--ash);
+  font-size: 0.8rem;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ash);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  color: var(--bone);
+}
+
+#panel-error {
+  margin-top: 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(179, 38, 38, 0.6);
+  border-radius: 6px;
+  background: rgba(142, 29, 29, 0.18);
+  color: #ffb3b3;
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu-scrim {
+    animation: none;
+  }
+
+  .roster-toggle,
+  .roster-toggle img,
+  .roster-initials,
+  html.overlay .app {
+    transition: none;
+  }
 }

@@ -349,6 +349,8 @@ describe('servidor HTTP', () => {
       source: 'seed',
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
+      roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
+      settings: { revealSeconds: 10, spinSeconds: 4 },
     });
 
     const sse = await openSse(`${baseUrl}/api/events`);
@@ -385,11 +387,15 @@ describe('servidor HTTP', () => {
       source: 'seed',
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
+      roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
+      settings: { revealSeconds: 10, spinSeconds: 4 },
     });
     expect(Object.keys(state.body as object).sort()).toEqual([
       'killers',
       'lastSpin',
+      'roster',
       'savedAt',
+      'settings',
       'source',
     ]);
   });
@@ -449,6 +455,28 @@ describe('servidor HTTP', () => {
     const final = await httpJson(`${baseUrl}/api/killers`);
     expect((final.body as AppSnapshot).source).toBe('seed');
     expect((final.body as AppSnapshot).killers).toEqual(SEED_KILLERS);
+  });
+
+  it('restore y ajustes por HTTP, con validación', async () => {
+    const server = await startServer();
+
+    await postJson(`${server.baseUrl}/api/killers/remove`, { name: 'The Nurse' });
+    const restored = await postJson(`${server.baseUrl}/api/killers/restore`, { name: 'The Nurse' });
+    expect(restored.status).toBe(200);
+    expect((restored.body as AppSnapshot).killers).toEqual(SEED_KILLERS);
+
+    const saved = await postJson(`${server.baseUrl}/api/settings`, { revealSeconds: 20 });
+    expect(saved.status).toBe(200);
+    expect((saved.body as AppSnapshot).settings).toEqual({ revealSeconds: 20, spinSeconds: 4 });
+
+    for (const bad of [{}, { revealSeconds: -1 }, { revealSeconds: 500 }, { spinSeconds: 1 }, { spinSeconds: 'x' }]) {
+      const res = await postJson(`${server.baseUrl}/api/settings`, bad);
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: 'Ajustes inválidos' });
+    }
+
+    const wrongMethod = await httpJson(`${server.baseUrl}/api/settings`);
+    expect(wrongMethod.status).toBe(405);
   });
 
   it('aplica ediciones por HTTP, valida cuerpos y persiste tras reiniciar en otro puerto', async () => {
@@ -637,6 +665,8 @@ describe('servidor HTTP', () => {
       source: 'seed',
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
+      roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
+      settings: { revealSeconds: 10, spinSeconds: 4 },
     });
   });
 
@@ -796,6 +826,8 @@ describe('servidor HTTP', () => {
       source: 'seed',
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
+      roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
+      settings: { revealSeconds: 10, spinSeconds: 4 },
     });
   });
 });

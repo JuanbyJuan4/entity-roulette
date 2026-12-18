@@ -119,6 +119,8 @@ describe('init y refresco remoto', () => {
       source: 'seed',
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
+      roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
+      settings: { revealSeconds: 10, spinSeconds: 4 },
     });
   });
 
@@ -184,6 +186,8 @@ describe('init y refresco remoto', () => {
       source: 'seed',
       savedAt: SEED_UPDATED_AT,
       lastSpin: null,
+      roster: SEED_KILLERS.map((name) => ({ name, active: true, custom: false })),
+      settings: { revealSeconds: 10, spinSeconds: 4 },
     });
   });
 
@@ -431,5 +435,46 @@ describe('suscripción', () => {
     unsubscribe();
     await h.service.addCustom('Otro Killer');
     expect(events).toHaveLength(1);
+  });
+});
+
+describe('roster y ajustes', () => {
+  it('roster incluye quitados y personalizados; restore vuelve a meter un killer', async () => {
+    const h = await mkService();
+    await ready(h);
+
+    await h.service.addCustom('The Onryō');
+    const removed = await h.service.remove('The Nurse');
+    expect(removed.killers).toEqual(['The Trapper', 'The Shape', 'The Onryō']);
+    expect(removed.roster).toEqual([
+      { name: 'The Trapper', active: true, custom: false },
+      { name: 'The Nurse', active: false, custom: false },
+      { name: 'The Shape', active: true, custom: false },
+      { name: 'The Onryō', active: true, custom: true },
+    ]);
+
+    const restored = await h.service.restore('the nurse');
+    expect(restored.killers).toEqual(['The Trapper', 'The Nurse', 'The Shape', 'The Onryō']);
+    const persisted = JSON.parse(await readFile(h.stateFile, 'utf8')) as PersistedState;
+    expect(persisted.edits).toEqual({ removed: [], custom: ['The Onryō'] });
+  });
+
+  it('updateSettings persiste, emite estado y cambia la duración del giro', async () => {
+    const h = await mkService();
+    await ready(h);
+    const events: AppEvent[] = [];
+    h.service.subscribe((event) => events.push(event));
+
+    expect(h.service.getSnapshot().settings).toEqual({ revealSeconds: 10, spinSeconds: 4 });
+
+    const snap = await h.service.updateSettings({ revealSeconds: 0, spinSeconds: 7 });
+    expect(snap.settings).toEqual({ revealSeconds: 0, spinSeconds: 7 });
+    expect(events.at(-1)).toEqual({ type: 'state', snapshot: snap });
+
+    const persisted = JSON.parse(await readFile(h.stateFile, 'utf8')) as PersistedState;
+    expect(persisted.settings).toEqual({ revealSeconds: 0, spinSeconds: 7 });
+
+    const spin = await h.service.spin();
+    expect(spin.durationMs).toBe(7000);
   });
 });

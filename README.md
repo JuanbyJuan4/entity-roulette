@@ -41,7 +41,11 @@ npm rebuild electron
 1. Abre la app con `npm start` (o el instalador generado).
 2. La ventana carga la interfaz servida por el servidor local en `http://127.0.0.1:5173/` (o el siguiente puerto libre entre 5173 y 5183).
 3. Pulsa **GIRAR** (o la barra espaciadora) para elegir un killer aleatorio. El reel recorre las tarjetas con la foto y el nombre de cada killer, y el resultado muestra solo la foto grande y el nombre del ganador. Los giros se sincronizan con el overlay mediante SSE.
-4. En el panel de gestión puedes añadir killers personalizados, quitar killers de la lista, restaurar la lista original y copiar la URL del overlay.
+4. Con el botón **Ajustes** (arriba a la derecha) abres el menú, donde puedes:
+   - Elegir cuánto tiempo se ve el ganador en OBS (5, 10, 20 o 30 segundos, o siempre).
+   - Cambiar la duración del giro (de 2 a 15 segundos).
+   - Sacar o volver a meter killers tocando su retrato, buscar por nombre, añadir killers personalizados y restaurar la lista original.
+   - Copiar la URL del overlay.
 
 El estado se guarda en `state.json` dentro de la carpeta de datos de usuario de Electron (`userData`), por lo que las ediciones y la última lista remota sobreviven al cierre y se mantienen aunque cambie el puerto. En desarrollo (`npm run dev`) el estado se guarda en `.dev-state/state.json`.
 
@@ -52,7 +56,7 @@ El estado se guarda en `state.json` dentro de la carpeta de datos de usuario de 
 3. En OBS añade una fuente **Navegador** con esa URL.
 4. Usa un tamaño de por ejemplo 500×500, marca **Fondo transparente** y activa **Actualizar cuando esté activa**.
 
-El overlay muestra únicamente el reel y el resultado, sin panel, botones ni fondo, con `html`/`body` transparentes. Se abre sin token, por lo que la URL es estable. En el overlay se puede girar haciendo clic en el reel o pulsando la barra espaciadora. Si el puerto 5173 estaba ocupado y la app usa otro, utiliza la URL exacta que muestra la app. El overlay requiere que la app esté abierta.
+El overlay muestra únicamente el reel y el resultado, sin panel, botones ni fondo, con `html`/`body` transparentes. En reposo no muestra nada: aparece al empezar un giro, con el reel fijo arriba y el ganador debajo, y se oculta cuando pasa el tiempo visible elegido en **Ajustes** (10 segundos por defecto). Con la opción **Siempre**, el ganador se queda en pantalla hasta el siguiente giro. Se abre sin token, por lo que la URL es estable. En el overlay se puede girar haciendo clic en el reel o pulsando la barra espaciadora. Si el puerto 5173 estaba ocupado y la app usa otro, utiliza la URL exacta que muestra la app. El overlay requiere que la app esté abierta.
 
 ## Retratos de killers
 
@@ -70,7 +74,7 @@ Orden de resolución de la lista:
 2. **Última lista guardada:** si la API falla o no hay red, se usa la última lista remota válida persistida en `state.json`.
 3. **Semilla:** si no hay lista guardada, se usa `data/killers.json`.
 
-Las ediciones (añadir/quitar/restaurar) se aplican sobre esa lista y se persisten en `state.json`.
+Las ediciones (añadir/quitar/restaurar) y los ajustes del menú se aplican sobre esa lista y se persisten en `state.json`.
 
 ### Nota de bootstrap
 

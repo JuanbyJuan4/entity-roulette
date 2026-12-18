@@ -1,14 +1,23 @@
-import { addCustomEdits, effectiveKillers, removeKillerEdits, resetEdits } from '../shared/killers';
+import {
+  addCustomEdits,
+  effectiveKillers,
+  norm,
+  removeKillerEdits,
+  resetEdits,
+} from '../shared/killers';
 import { extractKillers, isValidRemoteKillers, KILLERS_SOURCE_URL } from '../shared/killers-source';
 import { pickIndex } from '../shared/roulette';
+import { effectiveSettings } from '../shared/settings';
 import type {
   AppEvent,
   AppSnapshot,
   KillerEdits,
   KillerSource,
   PersistedState,
+  RosterEntry,
   SeedData,
   SpinEvent,
+  StoredSettings,
 } from '../shared/types';
 import { defaultPersistedState, loadPersistedState, loadSeed, savePersistedState } from './store';
 
@@ -38,6 +47,9 @@ export interface KillerService {
   addCustom(name: string): Promise<AppSnapshot>;
   remove(name: string): Promise<AppSnapshot>;
   reset(): Promise<AppSnapshot>;
+  /** Vuelve a meter en la ruleta un killer quitado. */
+  restore(name: string): Promise<AppSnapshot>;
+  updateSettings(patch: Partial<StoredSettings>): Promise<AppSnapshot>;
   spin(): Promise<SpinEvent>;
   refreshIfStale(): Promise<void>;
   subscribe(listener: (event: AppEvent) => void): () => void;
@@ -86,7 +98,26 @@ export function createKillerService(options: KillerServiceOptions): KillerServic
     const killers = effectiveKillers(base, state.edits);
     const savedAt =
       resolvedSource === 'seed' ? seed.updatedAt : (state.lastRemote?.savedAt ?? null);
-    return { killers, source: resolvedSource, savedAt, lastSpin: state.lastSpin };
+    return {
+      killers,
+      source: resolvedSource,
+      savedAt,
+      lastSpin: state.lastSpin,
+      roster: buildRoster(base, killers),
+      settings: effectiveSettings(state.settings, spinDurationMs),
+    };
+  }
+
+  function buildRoster(base: string[], active: string[]): RosterEntry[] {
+    const activeKeys = new Set(active.map(norm));
+    const baseKeys = new Set(base.map(norm));
+    // Todos los killers conocidos (base + personalizados), activos o no.
+    const all = effectiveKillers(base, { removed: [], custom: state.edits.custom });
+    return all.map((name) => ({
+      name,
+      active: activeKeys.has(norm(name)),
+      custom: !baseKeys.has(norm(name)),
+    }));
   }
 
   function refreshIfStale(): Promise<void> {
@@ -157,6 +188,23 @@ export function createKillerService(options: KillerServiceOptions): KillerServic
     return applyEdits(resetEdits());
   }
 
+  async function restore(name: string): Promise<AppSnapshot> {
+    const key = norm(name);
+    if (key === '') return getSnapshot();
+    return applyEdits({
+      removed: state.edits.removed.filter((entry) => norm(entry) !== key),
+      custom: [...state.edits.custom],
+    });
+  }
+
+  async function updateSettings(patch: Partial<StoredSettings>): Promise<AppSnapshot> {
+    state.settings = { ...state.settings, ...patch };
+    await savePersistedState(stateFile, state);
+    const snapshot = buildSnapshot();
+    emit({ type: 'state', snapshot });
+    return snapshot;
+  }
+
   async function spin(): Promise<SpinEvent> {
     const base = state.lastRemote?.killers ?? seed.killers;
     const list = effectiveKillers(base, state.edits);
@@ -167,7 +215,7 @@ export function createKillerService(options: KillerServiceOptions): KillerServic
       spinId: createId(),
       winner: list[winnerIndex],
       winnerIndex,
-      durationMs: spinDurationMs,
+      durationMs: effectiveSettings(state.settings, spinDurationMs).spinSeconds * 1000,
       startedAt: now().getTime(),
     };
 
@@ -190,6 +238,8 @@ export function createKillerService(options: KillerServiceOptions): KillerServic
     addCustom,
     remove,
     reset,
+    restore,
+    updateSettings,
     spin,
     refreshIfStale,
     subscribe,
