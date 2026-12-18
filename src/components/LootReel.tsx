@@ -15,8 +15,8 @@ import { buildReel, offsetForSlot, portraitFor } from '../reel';
 import { KillerCard } from './KillerCard';
 
 export interface LootReelHandle {
-  spinTo(winnerIndex: number, durationMs: number, onDone: () => void): void;
-  centerOn(winnerIndex: number): void;
+  spinTo(winner: string, durationMs: number, onDone: () => void): void;
+  centerOn(winner: string | null): void;
 }
 
 export interface LootReelProps {
@@ -27,8 +27,13 @@ export interface LootReelProps {
 
 const FALLBACK_VIEWPORT = 720;
 
-function normalizeIndex(index: number, count: number): number {
-  return ((index % count) + count) % count;
+function indexForName(list: string[], name: string | null): number {
+  if (list.length === 0) return -1;
+  if (name !== null) {
+    const index = list.indexOf(name);
+    if (index >= 0) return index;
+  }
+  return 0;
 }
 
 function sameKillers(a: string[], b: string[]): boolean {
@@ -46,9 +51,11 @@ export const LootReel: ForwardRefExoticComponent<LootReelProps & RefAttributes<L
     ref,
   ): ReactElement {
     const viewportRef = useRef<HTMLDivElement | null>(null);
+    const [initialLayout] = useState(() => buildReel(killers, 0, FALLBACK_VIEWPORT));
     const [viewportWidth, setViewportWidth] = useState(FALLBACK_VIEWPORT);
-    const [offset, setOffset] = useState<number>(() =>
-      killers.length === 0 ? 0 : offsetForSlot(0, FALLBACK_VIEWPORT),
+    const [offset, setOffset] = useState<number>(initialLayout.targetOffset);
+    const [highlightedSlot, setHighlightedSlot] = useState<number | null>(
+      killers.length === 0 ? null : initialLayout.targetSlot,
     );
     const [stripKillers, setStripKillers] = useState<string[]>(killers);
 
@@ -56,8 +63,8 @@ export const LootReel: ForwardRefExoticComponent<LootReelProps & RefAttributes<L
     const viewportWidthRef = useRef(viewportWidth);
     const appliedKillersRef = useRef(killers);
     const pendingKillersRef = useRef<string[] | null>(null);
-    const winnerIndexRef = useRef<number | null>(null);
-    const currentSlotRef = useRef(0);
+    const winnerNameRef = useRef<string | null>(killers.length > 0 ? killers[0] : null);
+    const currentSlotRef = useRef(initialLayout.targetSlot);
     const rafRef = useRef<number | null>(null);
     const onDoneRef = useRef<(() => void) | null>(null);
 
@@ -84,56 +91,60 @@ export const LootReel: ForwardRefExoticComponent<LootReelProps & RefAttributes<L
     }, []);
 
     const centerOn = useCallback(
-      (winnerIndex: number): void => {
+      (winner: string | null): void => {
         cancelAnimation();
         flushPendingKillers();
         const list = appliedKillersRef.current;
-        const n = list.length;
-        if (n === 0) {
-          winnerIndexRef.current = null;
+        if (list.length === 0) {
+          winnerNameRef.current = null;
           currentSlotRef.current = 0;
+          setHighlightedSlot(null);
           applyOffset(0);
           return;
         }
-        const normalized = normalizeIndex(winnerIndex, n);
-        winnerIndexRef.current = normalized;
-        currentSlotRef.current = normalized;
-        applyOffset(offsetForSlot(normalized, viewportWidthRef.current));
+        const index = indexForName(list, winner);
+        const layout = buildReel(list, index, viewportWidthRef.current);
+        winnerNameRef.current = list[index];
+        currentSlotRef.current = layout.targetSlot;
+        setHighlightedSlot(layout.targetSlot);
+        applyOffset(layout.targetOffset);
       },
       [applyOffset, cancelAnimation, flushPendingKillers],
     );
 
     const spinTo = useCallback(
-      (winnerIndex: number, durationMs: number, onDone: () => void): void => {
+      (winner: string, durationMs: number, onDone: () => void): void => {
         cancelAnimation();
         flushPendingKillers();
         const list = appliedKillersRef.current;
         const width = viewportWidthRef.current;
-        const n = list.length;
 
-        if (n === 0) {
-          winnerIndexRef.current = null;
+        if (list.length === 0) {
+          winnerNameRef.current = null;
           currentSlotRef.current = 0;
+          setHighlightedSlot(null);
           applyOffset(0);
           onDone();
           return;
         }
 
-        winnerIndexRef.current = normalizeIndex(winnerIndex, n);
-        const layout = buildReel(list, winnerIndex, width);
+        const index = indexForName(list, winner);
+        winnerNameRef.current = list[index];
+        const layout = buildReel(list, index, width);
 
         if (durationMs <= 0) {
           currentSlotRef.current = layout.targetSlot;
+          setHighlightedSlot(layout.targetSlot);
           applyOffset(layout.targetOffset);
           onDone();
           return;
         }
 
+        setHighlightedSlot(null);
         const from = offsetRef.current;
         const target = layout.targetOffset;
         onDoneRef.current = onDone;
         const startTime = performance.now();
-        const layoutWidth = width;
 
         const step = (now: number): void => {
           const elapsed = now - startTime;
@@ -147,23 +158,19 @@ export const LootReel: ForwardRefExoticComponent<LootReelProps & RefAttributes<L
 
           rafRef.current = null;
           const pending = flushPendingKillers();
-          if (pending !== null) {
-            if (pending.length === 0) {
-              winnerIndexRef.current = null;
-              currentSlotRef.current = 0;
-              applyOffset(0);
-            } else {
-              const idx = normalizeIndex(winnerIndexRef.current ?? 0, pending.length);
-              winnerIndexRef.current = idx;
-              currentSlotRef.current = idx;
-              applyOffset(offsetForSlot(idx, viewportWidthRef.current));
-            }
+          const finishList = pending ?? appliedKillersRef.current;
+          if (finishList.length === 0) {
+            winnerNameRef.current = null;
+            currentSlotRef.current = 0;
+            setHighlightedSlot(null);
+            applyOffset(0);
           } else {
-            currentSlotRef.current = layout.targetSlot;
-            const finalWidth = viewportWidthRef.current;
-            applyOffset(
-              finalWidth === layoutWidth ? target : offsetForSlot(layout.targetSlot, finalWidth),
-            );
+            const finishIndex = indexForName(finishList, winnerNameRef.current);
+            winnerNameRef.current = finishList[finishIndex];
+            const finishLayout = buildReel(finishList, finishIndex, viewportWidthRef.current);
+            currentSlotRef.current = finishLayout.targetSlot;
+            setHighlightedSlot(finishLayout.targetSlot);
+            applyOffset(finishLayout.targetOffset);
           }
 
           const done = onDoneRef.current;
@@ -203,17 +210,20 @@ export const LootReel: ForwardRefExoticComponent<LootReelProps & RefAttributes<L
       viewportWidthRef.current = viewportWidth;
 
       if (killers.length === 0) {
-        winnerIndexRef.current = null;
+        winnerNameRef.current = null;
         currentSlotRef.current = 0;
+        setHighlightedSlot(null);
         applyOffset(0);
         return;
       }
 
       if (contentChanged) {
-        const winner = normalizeIndex(winnerIndexRef.current ?? 0, killers.length);
-        winnerIndexRef.current = winner;
-        currentSlotRef.current = winner;
-        applyOffset(offsetForSlot(winner, viewportWidth));
+        const index = indexForName(killers, winnerNameRef.current);
+        winnerNameRef.current = killers[index];
+        const layout = buildReel(killers, index, viewportWidth);
+        currentSlotRef.current = layout.targetSlot;
+        setHighlightedSlot(layout.targetSlot);
+        applyOffset(layout.targetOffset);
         return;
       }
 
@@ -265,6 +275,7 @@ export const LootReel: ForwardRefExoticComponent<LootReelProps & RefAttributes<L
               key={card.key}
               name={card.killer}
               image={portraitFor(portraits, card.killer)}
+              highlight={highlightedSlot === card.slot}
             />
           ))}
         </div>

@@ -3,7 +3,7 @@ import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LootReel, type LootReelHandle } from '../src/components/LootReel';
-import { buildReel, offsetForSlot } from '../src/reel';
+import { buildReel } from '../src/reel';
 
 const KILLERS = ['The Trapper', 'The Nurse', 'The Shape'];
 const PORTRAITS: Record<string, string> = {
@@ -72,6 +72,23 @@ describe('LootReel', () => {
     expect(screen.getAllByText('The Shape').length).toBeGreaterThan(0);
   });
 
+  it('offset inicial usa el slot objetivo de buildReel (mitad de ciclo) y resalta la centrada', () => {
+    const { container } = render(<LootReel killers={KILLERS} portraits={PORTRAITS} />);
+    const layout = buildReel(KILLERS, 0, VIEWPORT);
+
+    expect(layout.targetSlot).toBeGreaterThan(KILLERS.length);
+    expect(offsetX(container)).toBe(layout.targetOffset);
+    expect(container.querySelectorAll('.killer-card').length).toBe(layout.cards.length);
+
+    const cards = container.querySelectorAll('.killer-card');
+    expect(cards[layout.targetSlot].querySelector('.killer-card-name')?.textContent).toBe(
+      'The Trapper',
+    );
+    const highlighted = container.querySelectorAll('.killer-card.highlight');
+    expect(highlighted.length).toBe(1);
+    expect(highlighted[0]).toBe(cards[layout.targetSlot]);
+  });
+
   it('sin retrato muestra placeholder de iniciales', () => {
     const { container } = render(
       <LootReel killers={['Custom Killer']} portraits={{}} />,
@@ -82,6 +99,7 @@ describe('LootReel', () => {
   it('sin killers renderiza viewport vacío sin romper', () => {
     const { container } = render(<LootReel killers={[]} portraits={{}} />);
     expect(container.querySelectorAll('.killer-card').length).toBe(0);
+    expect(container.querySelectorAll('.killer-card.highlight').length).toBe(0);
     expect(offsetX(container)).toBe(0);
   });
 
@@ -94,27 +112,64 @@ describe('LootReel', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('centerOn centra la tarjeta indicada con el offset esperado', () => {
+  it('centerOn centra por nombre en el targetSlot/targetOffset de mitad de ciclo y resalta', () => {
     const ref = createRef<LootReelHandle>();
     const { container } = render(
       <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
     );
 
-    act(() => ref.current?.centerOn(1));
+    act(() => ref.current?.centerOn('The Nurse'));
 
-    expect(offsetX(container)).toBe(offsetForSlot(1, VIEWPORT));
+    const layout = buildReel(KILLERS, 1, VIEWPORT);
+    expect(offsetX(container)).toBe(layout.targetOffset);
+    expect(offsetX(container)).not.toBe(
+      VIEWPORT / 2 - (1 * (112 + 14) + 112 / 2),
+    );
+
+    const cards = container.querySelectorAll('.killer-card');
+    expect(cards[layout.targetSlot].querySelector('.killer-card-name')?.textContent).toBe(
+      'The Nurse',
+    );
+    const highlighted = container.querySelectorAll('.killer-card.highlight');
+    expect(highlighted.length).toBe(1);
+    expect(highlighted[0]).toBe(cards[layout.targetSlot]);
   });
 
-  it('spinTo con duración 0 centra al ganador y llama onDone una vez', () => {
+  it('centerOn(null) centra en el primer killer', () => {
+    const ref = createRef<LootReelHandle>();
+    const { container } = render(
+      <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
+    );
+
+    act(() => ref.current?.centerOn('The Shape'));
+    act(() => ref.current?.centerOn(null));
+
+    const layout = buildReel(KILLERS, 0, VIEWPORT);
+    expect(offsetX(container)).toBe(layout.targetOffset);
+    const cards = container.querySelectorAll('.killer-card');
+    expect(cards[layout.targetSlot].querySelector('.killer-card-name')?.textContent).toBe(
+      'The Trapper',
+    );
+  });
+
+  it('spinTo con duración 0 centra al ganador por nombre, resalta y llama onDone una vez', () => {
     const ref = createRef<LootReelHandle>();
     const onDone = vi.fn();
     const { container } = render(
       <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
     );
 
-    act(() => ref.current?.spinTo(2, 0, onDone));
+    act(() => ref.current?.spinTo('The Shape', 0, onDone));
 
-    expect(offsetX(container)).toBe(buildReel(KILLERS, 2, VIEWPORT).targetOffset);
+    const layout = buildReel(KILLERS, 2, VIEWPORT);
+    expect(offsetX(container)).toBe(layout.targetOffset);
+    const cards = container.querySelectorAll('.killer-card');
+    const highlighted = container.querySelectorAll('.killer-card.highlight');
+    expect(highlighted.length).toBe(1);
+    expect(highlighted[0]).toBe(cards[layout.targetSlot]);
+    expect(cards[layout.targetSlot].querySelector('.killer-card-name')?.textContent).toBe(
+      'The Shape',
+    );
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
@@ -125,17 +180,17 @@ describe('LootReel', () => {
       <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
     );
 
-    act(() => ref.current?.spinTo(2, 0, onDone));
+    act(() => ref.current?.spinTo('The Shape', 0, onDone));
     const afterSpin = offsetX(container);
     expect(afterSpin).toBe(buildReel(KILLERS, 2, VIEWPORT).targetOffset);
-    expect(afterSpin).not.toBe(offsetForSlot(0, VIEWPORT));
+    expect(afterSpin).not.toBe(buildReel(KILLERS, 0, VIEWPORT).targetOffset);
 
     rerender(<LootReel ref={ref} killers={[...KILLERS]} portraits={PORTRAITS} />);
 
     expect(offsetX(container)).toBe(afterSpin);
   });
 
-  it('re-renderizar con un array fresco durante la animación no la reinicia', () => {
+  it('re-renderizar con un array fresco durante la animación no la reinicia y no resalta', () => {
     const { flush } = installFakeRaf();
     const ref = createRef<LootReelHandle>();
     const onDone = vi.fn();
@@ -143,11 +198,13 @@ describe('LootReel', () => {
       <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
     );
 
-    act(() => ref.current?.spinTo(1, 4000, onDone));
+    act(() => ref.current?.spinTo('The Nurse', 4000, onDone));
+    expect(container.querySelectorAll('.killer-card.highlight').length).toBe(0);
     act(() => flush(1000, 500));
     const midOffset = offsetX(container);
-    const targetOffset = buildReel(KILLERS, 1, VIEWPORT).targetOffset;
-    expect(midOffset).not.toBe(targetOffset);
+    const layout = buildReel(KILLERS, 1, VIEWPORT);
+    expect(midOffset).not.toBe(layout.targetOffset);
+    expect(container.querySelectorAll('.killer-card.highlight').length).toBe(0);
 
     rerender(<LootReel ref={ref} killers={[...KILLERS]} portraits={PORTRAITS} />);
 
@@ -155,27 +212,62 @@ describe('LootReel', () => {
 
     act(() => flush(3000, 500));
 
-    expect(offsetX(container)).toBe(targetOffset);
+    expect(offsetX(container)).toBe(layout.targetOffset);
     expect(onDone).toHaveBeenCalledTimes(1);
+    const cards = container.querySelectorAll('.killer-card');
+    const highlighted = container.querySelectorAll('.killer-card.highlight');
+    expect(highlighted.length).toBe(1);
+    expect(highlighted[0]).toBe(cards[layout.targetSlot]);
   });
 
-  it('un cambio real de la lista en reposo recentra en el ganador actual', () => {
+  it('un cambio real de la lista en reposo recentra en el ganador actual por nombre', () => {
     const ref = createRef<LootReelHandle>();
     const onDone = vi.fn();
     const { container, rerender } = render(
       <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
     );
 
-    act(() => ref.current?.spinTo(2, 0, onDone));
+    act(() => ref.current?.spinTo('The Shape', 0, onDone));
     expect(offsetX(container)).toBe(buildReel(KILLERS, 2, VIEWPORT).targetOffset);
 
-    const nextKillers = [...KILLERS, 'The Huntress', 'The Blight'];
+    const nextKillers = ['The Nurse', 'The Shape', 'The Huntress', 'The Blight'];
     rerender(<LootReel ref={ref} killers={nextKillers} portraits={PORTRAITS} />);
 
-    expect(offsetX(container)).toBe(offsetForSlot(2, VIEWPORT));
-    expect(container.querySelectorAll('.killer-card').length).toBe(
-      buildReel(nextKillers, 0, VIEWPORT).cards.length,
+    const layout = buildReel(nextKillers, 1, VIEWPORT);
+    expect(offsetX(container)).toBe(layout.targetOffset);
+    expect(container.querySelectorAll('.killer-card').length).toBe(layout.cards.length);
+    const cards = container.querySelectorAll('.killer-card');
+    const highlighted = container.querySelectorAll('.killer-card.highlight');
+    expect(highlighted.length).toBe(1);
+    expect(highlighted[0]).toBe(cards[layout.targetSlot]);
+    expect(cards[layout.targetSlot].querySelector('.killer-card-name')?.textContent).toBe(
+      'The Shape',
     );
+  });
+
+  it('un cambio de lista durante el giro se aplica al terminar resolviendo el ganador por nombre', () => {
+    const { flush } = installFakeRaf();
+    const ref = createRef<LootReelHandle>();
+    const onDone = vi.fn();
+    const { container, rerender } = render(
+      <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
+    );
+
+    act(() => ref.current?.spinTo('The Shape', 4000, onDone));
+    const nextKillers = ['The Nurse', 'The Shape'];
+    rerender(<LootReel ref={ref} killers={nextKillers} portraits={PORTRAITS} />);
+    act(() => flush(4000));
+
+    const layout = buildReel(nextKillers, 1, VIEWPORT);
+    expect(offsetX(container)).toBe(layout.targetOffset);
+    const cards = container.querySelectorAll('.killer-card');
+    const highlighted = container.querySelectorAll('.killer-card.highlight');
+    expect(highlighted.length).toBe(1);
+    expect(highlighted[0]).toBe(cards[layout.targetSlot]);
+    expect(cards[layout.targetSlot].querySelector('.killer-card-name')?.textContent).toBe(
+      'The Shape',
+    );
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it('spinTo anima con rAF hasta targetOffset y llama onDone', () => {
@@ -186,7 +278,7 @@ describe('LootReel', () => {
       <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
     );
 
-    act(() => ref.current?.spinTo(1, 4000, onDone));
+    act(() => ref.current?.spinTo('The Nurse', 4000, onDone));
     act(() => flush(4000));
 
     expect(offsetX(container)).toBe(buildReel(KILLERS, 1, VIEWPORT).targetOffset);
@@ -202,13 +294,40 @@ describe('LootReel', () => {
       <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
     );
 
-    act(() => ref.current?.spinTo(0, 4000, firstDone));
-    act(() => ref.current?.spinTo(2, 4000, secondDone));
+    act(() => ref.current?.spinTo('The Trapper', 4000, firstDone));
+    act(() => ref.current?.spinTo('The Shape', 4000, secondDone));
     act(() => flush(4000));
 
     expect(firstDone).not.toHaveBeenCalled();
     expect(secondDone).toHaveBeenCalledTimes(1);
     expect(offsetX(container)).toBe(buildReel(KILLERS, 2, VIEWPORT).targetOffset);
+  });
+
+  it('centerOn cancela un giro en curso sin llamar su onDone', () => {
+    const { flush } = installFakeRaf();
+    const ref = createRef<LootReelHandle>();
+    const onDone = vi.fn();
+    const { container } = render(
+      <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
+    );
+
+    act(() => ref.current?.spinTo('The Shape', 4000, onDone));
+    act(() => flush(1000, 500));
+    expect(container.querySelectorAll('.killer-card.highlight').length).toBe(0);
+
+    act(() => ref.current?.centerOn('The Nurse'));
+    act(() => flush(4000));
+
+    expect(onDone).not.toHaveBeenCalled();
+    const layout = buildReel(KILLERS, 1, VIEWPORT);
+    expect(offsetX(container)).toBe(layout.targetOffset);
+    const cards = container.querySelectorAll('.killer-card');
+    const highlighted = container.querySelectorAll('.killer-card.highlight');
+    expect(highlighted.length).toBe(1);
+    expect(highlighted[0]).toBe(cards[layout.targetSlot]);
+    expect(cards[layout.targetSlot].querySelector('.killer-card-name')?.textContent).toBe(
+      'The Nurse',
+    );
   });
 
   it('al desmontar cancela la animación sin llamar onDone', () => {
@@ -219,7 +338,7 @@ describe('LootReel', () => {
       <LootReel ref={ref} killers={KILLERS} portraits={PORTRAITS} />,
     );
 
-    act(() => ref.current?.spinTo(1, 4000, onDone));
+    act(() => ref.current?.spinTo('The Nurse', 4000, onDone));
     unmount();
 
     expect(caf).toHaveBeenCalled();

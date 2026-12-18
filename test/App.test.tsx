@@ -17,9 +17,9 @@ vi.mock('../src/components/LootReel', async () => {
     { killers: string[]; portraits: Record<string, string>; onClick?: () => void }
   >(function MockLootReel(props, ref) {
     React.useImperativeHandle(ref, () => ({
-      centerOn: (winnerIndex: number) => reelSpies.centerOn(winnerIndex),
-      spinTo: (winnerIndex: number, durationMs: number, onDone: () => void) =>
-        reelSpies.spinTo(winnerIndex, durationMs, onDone),
+      centerOn: (winner: string | null) => reelSpies.centerOn(winner),
+      spinTo: (winner: string, durationMs: number, onDone: () => void) =>
+        reelSpies.spinTo(winner, durationMs, onDone),
     }));
     return React.createElement(
       'div',
@@ -171,7 +171,7 @@ afterEach(() => {
 });
 
 describe('App', () => {
-  it('carga con último ganador: centerOn al índice, resultado con foto y sin animar', async () => {
+  it('carga con último ganador: centerOn por nombre, resultado con foto y sin animar', async () => {
     const lastSpin: SpinEvent = {
       spinId: 'old',
       winner: 'The Shape',
@@ -183,7 +183,7 @@ describe('App', () => {
     render(<App />);
 
     await screen.findByTestId('reel');
-    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith(2));
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith('The Shape'));
     expect(reelSpies.spinTo).not.toHaveBeenCalled();
 
     const result = document.getElementById('result');
@@ -196,12 +196,12 @@ describe('App', () => {
     expect(latestEventSource().url).toBe('/api/events');
   });
 
-  it('carga sin último ganador: resultado vacío y centerOn(0)', async () => {
+  it('carga sin último ganador: resultado vacío y centerOn del primer killer', async () => {
     mockFetch();
     render(<App />);
 
     await screen.findByTestId('reel');
-    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith(0));
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith('The Trapper'));
     expect(document.getElementById('result')?.textContent).toBe('');
     expect(reelSpies.spinTo).not.toHaveBeenCalled();
   });
@@ -252,11 +252,11 @@ describe('App', () => {
     expect(button.disabled).toBe(true);
     expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
     const [target, duration, onDone] = reelSpies.spinTo.mock.calls[0] as [
-      number,
+      string,
       number,
       () => void,
     ];
-    expect(target).toBe(1);
+    expect(target).toBe('The Nurse');
     expect(duration).toBeGreaterThan(0);
     expect(duration).toBeLessThanOrEqual(4000);
 
@@ -270,6 +270,7 @@ describe('App', () => {
     expect(img?.getAttribute('alt')).toBe('The Nurse');
     expect(img?.getAttribute('src')).toBe('/portraits/the-nurse.png');
     expect(button.disabled).toBe(false);
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith('The Nurse'));
   });
 
   it('barra espaciadora: Space en window envía POST /api/spin', async () => {
@@ -278,6 +279,21 @@ describe('App', () => {
     await screen.findByRole('button', { name: 'GIRAR' });
 
     fireEvent.keyDown(window, { code: 'Space' });
+    await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
+  });
+
+  it('barra espaciadora ignora eventos repetidos (event.repeat)', async () => {
+    const fetchMock = mockFetch();
+    render(<App />);
+    await screen.findByRole('button', { name: 'GIRAR' });
+
+    fireEvent.keyDown(window, { code: 'Space', repeat: true });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(spinCalls(fetchMock)).toHaveLength(0);
+
+    fireEvent.keyDown(window, { code: 'Space', repeat: false });
     await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
   });
 
@@ -394,7 +410,7 @@ describe('App', () => {
     });
 
     expect(reelSpies.spinTo).not.toHaveBeenCalled();
-    expect(reelSpies.centerOn).toHaveBeenCalledWith(2);
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith('The Shape'));
     expect(document.getElementById('result')?.textContent).toContain('The Shape');
     expect(button.disabled).toBe(false);
   });
@@ -416,8 +432,8 @@ describe('App', () => {
     });
 
     expect(reelSpies.spinTo).toHaveBeenCalledTimes(1);
-    const [target, duration] = reelSpies.spinTo.mock.calls[0] as [number, number, () => void];
-    expect(target).toBe(1);
+    const [target, duration] = reelSpies.spinTo.mock.calls[0] as [string, number, () => void];
+    expect(target).toBe('The Nurse');
     expect(duration).toBeGreaterThan(0);
     expect(duration).toBeLessThanOrEqual(3000);
   });
@@ -458,6 +474,7 @@ describe('App', () => {
     expect(screen.getByTestId('reel').textContent).toBe('A|B');
     expect(document.getElementById('result')?.textContent).toContain('The Nurse');
     expect(button.disabled).toBe(false);
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith('A'));
   });
 
   it('0 killers deshabilita y muestra mensaje; 1 killer habilita sin mensaje', async () => {
@@ -480,6 +497,25 @@ describe('App', () => {
     expect(screen.queryByText('Agrega al menos 2 killers')).toBeNull();
   });
 
+  it('0 killers con lastSpin persistido muestra el mensaje vacío y no el ganador viejo', async () => {
+    const lastSpin: SpinEvent = {
+      spinId: 'old',
+      winner: 'The Shape',
+      winnerIndex: 2,
+      durationMs: 4000,
+      startedAt: Date.now() - 10_000,
+    };
+    mockFetch({ snapshot: { ...BASE_SNAPSHOT, killers: [], lastSpin } });
+    render(<App />);
+
+    await screen.findByText('Agrega al menos 2 killers');
+    const result = document.getElementById('result');
+    expect(result?.textContent).toBe('Agrega al menos 2 killers');
+    expect(result?.textContent).not.toContain('The Shape');
+    expect(result?.querySelector('.winner-reveal')).toBeNull();
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith(null));
+  });
+
   it('overlay: clases, sin controles, último ganador visible, clic gira y sin errores visibles', async () => {
     window.history.replaceState({}, '', '/?overlay=1');
     let resolveSnapshot!: (response: Response) => void;
@@ -493,6 +529,10 @@ describe('App', () => {
       durationMs: 4000,
       startedAt: Date.now() - 10_000,
     };
+    let resolveSpin!: (response: Response) => void;
+    const pendingSpin = new Promise<Response>((resolve) => {
+      resolveSpin = resolve;
+    });
     const fetchMock = vi.fn(
       (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const url =
@@ -502,9 +542,7 @@ describe('App', () => {
         if (url === '/portraits/index.json') {
           return Promise.resolve(jsonResponse(DEFAULT_PORTRAITS));
         }
-        if (url === '/api/spin' && method === 'POST') {
-          return Promise.resolve(jsonResponse({ error: 'No hay killers en la ruleta' }, 409));
-        }
+        if (url === '/api/spin' && method === 'POST') return pendingSpin;
         return Promise.resolve(jsonResponse({ error: 'No encontrado' }, 404));
       },
     );
@@ -519,7 +557,7 @@ describe('App', () => {
 
     resolveSnapshot(jsonResponse({ ...BASE_SNAPSHOT, lastSpin }));
     await screen.findByTestId('reel');
-    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith(2));
+    await waitFor(() => expect(reelSpies.centerOn).toHaveBeenCalledWith('The Shape'));
 
     expect(document.getElementById('panel')).toBeNull();
     expect(screen.queryByRole('button', { name: 'GIRAR' })).toBeNull();
@@ -533,7 +571,9 @@ describe('App', () => {
     fireEvent.click(screen.getByTestId('reel-click'));
     await waitFor(() => expect(spinCalls(fetchMock)).toHaveLength(1));
     await act(async () => {
-      await Promise.resolve();
+      resolveSpin(jsonResponse({ error: 'No hay killers en la ruleta' }, 409));
+      await pendingSpin;
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(screen.queryByRole('alert')).toBeNull();
 

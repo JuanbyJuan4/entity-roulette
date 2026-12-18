@@ -35,8 +35,6 @@ export default function App() {
   const spinPendingRef = useRef(false);
   const initializedRef = useRef(false);
   const pendingKillersRef = useRef<string[] | null>(null);
-  const resultRef = useRef<string | null>(null);
-  const initialCenterRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!overlay) return;
@@ -49,7 +47,6 @@ export default function App() {
   }, [overlay]);
 
   const setResultValue = useCallback((next: string | null): void => {
-    resultRef.current = next;
     setResult(next);
   }, []);
 
@@ -62,14 +59,7 @@ export default function App() {
       if (!initializedRef.current) {
         initializedRef.current = true;
         setReelKillers(snap.killers);
-        if (snap.lastSpin) {
-          setResultValue(snap.lastSpin.winner);
-          const index = snap.killers.indexOf(snap.lastSpin.winner);
-          initialCenterRef.current = index >= 0 ? index : 0;
-        } else {
-          setResultValue(null);
-          initialCenterRef.current = 0;
-        }
+        setResultValue(snap.lastSpin ? snap.lastSpin.winner : null);
         return;
       }
 
@@ -79,9 +69,6 @@ export default function App() {
       }
 
       setReelKillers(snap.killers);
-      const currentResult = resultRef.current;
-      const index = currentResult !== null ? snap.killers.indexOf(currentResult) : -1;
-      reelRef.current?.centerOn(index >= 0 ? index : 0);
     },
     [setResultValue],
   );
@@ -100,7 +87,6 @@ export default function App() {
         const latest = snapshotRef.current;
         if (latest) setReelKillers(latest.killers);
         pendingKillersRef.current = null;
-        reelRef.current?.centerOn(spin.winnerIndex);
         setResultValue(spin.winner);
         return;
       }
@@ -113,7 +99,7 @@ export default function App() {
         return;
       }
 
-      reel.spinTo(spin.winnerIndex, remaining, () => {
+      reel.spinTo(spin.winner, remaining, () => {
         spinningRef.current = false;
         setSpinning(false);
         setResultValue(spin.winner);
@@ -166,12 +152,15 @@ export default function App() {
   }, [applySnapshot, applySpin]);
 
   useEffect(() => {
-    if (!snapshot) return;
-    const target = initialCenterRef.current;
-    if (target === null) return;
-    initialCenterRef.current = null;
-    reelRef.current?.centerOn(target);
-  }, [snapshot]);
+    if (!snapshot || spinning || spinningRef.current) return;
+    if (reelKillers.length === 0) {
+      reelRef.current?.centerOn(null);
+      return;
+    }
+    const winner =
+      result !== null && reelKillers.includes(result) ? result : reelKillers[0];
+    reelRef.current?.centerOn(winner);
+  }, [snapshot, reelKillers, result, spinning]);
 
   const handleSpin = useCallback(async (): Promise<void> => {
     const current = snapshotRef.current;
@@ -277,10 +266,10 @@ export default function App() {
         onClick={overlay ? () => void handleSpin() : undefined}
       />
       <div id="result">
-        {result ? (
-          <WinnerReveal name={result} image={portraitFor(portraits, result)} />
-        ) : snapshot.killers.length === 0 ? (
+        {snapshot.killers.length === 0 ? (
           'Agrega al menos 2 killers'
+        ) : result ? (
+          <WinnerReveal name={result} image={portraitFor(portraits, result)} />
         ) : (
           ''
         )}
