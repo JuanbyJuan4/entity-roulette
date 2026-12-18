@@ -122,6 +122,22 @@ describe('savePersistedState / loadPersistedState', () => {
     await expect(stat(`${file}.tmp`)).rejects.toThrow();
   });
 
+  it('serializa escrituras concurrentes sin colisionar el .tmp', async () => {
+    const dir = await makeTempDir();
+    const file = path.join(dir, 'state.json');
+    const states: PersistedState[] = Array.from({ length: 10 }, (_, index) => ({
+      edits: { removed: [], custom: [`killer ${index}`] },
+      lastRemote: null,
+      lastSpin: null,
+    }));
+
+    await Promise.all(states.map((state) => savePersistedState(file, state)));
+
+    expect((await loadPersistedState(file)).edits.custom).toEqual(['killer 9']);
+    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(states[9]);
+    await expect(stat(`${file}.tmp`)).rejects.toThrow();
+  });
+
   it('devuelve defaults si el archivo no existe o el JSON es inválido', async () => {
     const dir = await makeTempDir();
     const defaults = defaultPersistedState();

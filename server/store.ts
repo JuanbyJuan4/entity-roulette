@@ -82,11 +82,28 @@ export async function loadPersistedState(filePath: string): Promise<PersistedSta
   }
 }
 
-export async function savePersistedState(filePath: string, state: PersistedState): Promise<void> {
-  await mkdir(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.tmp`;
-  await writeFile(tmpPath, JSON.stringify(state, null, 2), 'utf8');
-  await rename(tmpPath, filePath);
+const writeQueues = new Map<string, Promise<void>>();
+
+export function savePersistedState(filePath: string, state: PersistedState): Promise<void> {
+  const key = path.resolve(filePath);
+  const payload = JSON.stringify(state, null, 2);
+  const previous = writeQueues.get(key) ?? Promise.resolve();
+  const write = previous.catch(() => {}).then(async () => {
+    await mkdir(path.dirname(filePath), { recursive: true });
+    const tmpPath = `${filePath}.tmp`;
+    await writeFile(tmpPath, payload, 'utf8');
+    await rename(tmpPath, filePath);
+  });
+  writeQueues.set(key, write);
+  void write.then(
+    () => {
+      if (writeQueues.get(key) === write) writeQueues.delete(key);
+    },
+    () => {
+      if (writeQueues.get(key) === write) writeQueues.delete(key);
+    },
+  );
+  return write;
 }
 
 export async function loadSeed(filePath: string): Promise<SeedData> {

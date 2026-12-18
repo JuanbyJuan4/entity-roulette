@@ -216,6 +216,34 @@ describe('init y refresco remoto', () => {
     expect(snapshot.killers).toEqual(good.killers);
   });
 
+  it('una edición durante un refresh en curso persiste ambos cambios sin rechazar', async () => {
+    let resolveFetch!: (response: Response) => void;
+    const fetchImpl = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const h = await mkService({ fetchImpl });
+    await h.service.init();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    const refreshPromise = h.service.refreshIfStale();
+    const editPromise = h.service.addCustom('The Onryō');
+    resolveFetch(jsonResponse(makeCharacters(22)));
+
+    const [edited] = await Promise.all([editPromise, refreshPromise]);
+    expect(edited.killers).toContain('The Onryō');
+
+    const snapshot = h.service.getSnapshot();
+    expect(snapshot.source).toBe('remote');
+    expect(snapshot.killers).toEqual([...killerNames(22), 'The Onryō']);
+
+    const persisted = JSON.parse(await readFile(h.stateFile, 'utf8')) as PersistedState;
+    expect(persisted.lastRemote?.killers).toEqual(killerNames(22));
+    expect(persisted.edits).toEqual({ removed: [], custom: ['The Onryō'] });
+  });
+
   it('un estado HTTP no ok se trata como fallo sin tocar la lista', async () => {
     let ok = true;
     const fetchImpl = vi.fn(async () => {
@@ -364,6 +392,32 @@ describe('giro', () => {
 });
 
 describe('suscripción', () => {
+  it('un suscriptor que lanza no interrumpe a los demás ni rechaza refreshIfStale', async () => {
+    let resolveFetch!: (response: Response) => void;
+    const fetchImpl = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const h = await mkService({ fetchImpl });
+    await h.service.init();
+
+    const events: AppEvent[] = [];
+    h.service.subscribe(() => {
+      throw new Error('suscriptor roto');
+    });
+    h.service.subscribe((event) => events.push(event));
+
+    const refreshPromise = h.service.refreshIfStale();
+    resolveFetch(jsonResponse(makeCharacters(22)));
+
+    await expect(refreshPromise).resolves.toBeUndefined();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.type).toBe('state');
+    expect(h.service.getSnapshot().source).toBe('remote');
+  });
+
   it('recibe eventos y deja de recibirlos tras desuscribir', async () => {
     const h = await mkService();
     await ready(h);

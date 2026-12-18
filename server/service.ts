@@ -72,7 +72,13 @@ export function createKillerService(options: KillerServiceOptions): KillerServic
   const listeners = new Set<(event: AppEvent) => void>();
 
   function emit(event: AppEvent): void {
-    for (const listener of [...listeners]) listener(event);
+    for (const listener of [...listeners]) {
+      try {
+        listener(event);
+      } catch {
+        // Un suscriptor defectuoso no debe interrumpir a los demás ni al servicio.
+      }
+    }
   }
 
   function buildSnapshot(): AppSnapshot {
