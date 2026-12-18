@@ -1,0 +1,77 @@
+# Ruleta DBD
+
+Ruleta animada para elegir un killer aleatorio de Dead by Daylight en streams. Funciona como app de escritorio (Electron) y como app web local, con una lista de killers obtenida automáticamente, editable y persistente, y un overlay transparente usable como fuente de navegador en OBS.
+
+## Requisitos
+
+- Windows x64
+- Node.js >= 22
+- npm
+
+## Instalación
+
+```bash
+npm install
+```
+
+Si npm bloquea el script de instalación de Electron (política `allowScripts` de npm 12), aprueba y reconstruye Electron:
+
+```bash
+npm install-scripts approve electron
+npm rebuild electron
+```
+
+## Scripts
+
+| Comando | Descripción |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo Vite en `http://127.0.0.1:5173` (incluye `/api/*`). |
+| `npm run dev:electron` | Abre la ventana de Electron cargando la UI desde el servidor de desarrollo Vite. |
+| `npm start` | Compila la UI y el proceso principal, y abre la app de escritorio. |
+| `npm run build` | Compila la UI (`vite build`) y el proceso principal (`esbuild`). |
+| `npm run typecheck` | Comprobación de tipos TypeScript. |
+| `npm test` | Ejecuta las pruebas con Vitest. |
+| `npm run fetch:killers` | Actualiza `data/killers.json` desde `dbd.tricky.lol` (admite `--dry-run` y `--from <archivo>`). |
+| `npm run dist` | Genera el instalador NSIS para Windows x64 en `release/`. |
+
+## Uso
+
+1. Abre la app con `npm start` (o el instalador generado).
+2. La ventana carga la interfaz servida por el servidor local en `http://127.0.0.1:5173/` (o el siguiente puerto libre entre 5173 y 5183).
+3. Pulsa **Girar** para elegir un killer aleatorio. Los giros se sincronizan con el overlay mediante SSE.
+4. En el panel de gestión puedes añadir killers personalizados, quitar killers de la lista, restaurar la lista original y copiar la URL del overlay.
+
+El estado se guarda en `state.json` dentro de la carpeta de datos de usuario de Electron (`userData`), por lo que las ediciones y la última lista remota sobreviven al cierre y se mantienen aunque cambie el puerto. En desarrollo (`npm run dev`) el estado se guarda en `.dev-state/state.json`.
+
+### Overlay para OBS
+
+1. Abre la app.
+2. Copia la URL del overlay que muestra el panel (o usa `http://127.0.0.1:5173/?overlay=1`).
+3. En OBS añade una fuente **Navegador** con esa URL.
+4. Usa un tamaño de por ejemplo 500×500, marca **Fondo transparente** y activa **Actualizar cuando esté activa**.
+
+El overlay muestra únicamente la rueda y el resultado, sin panel, botones ni fondo, con `html`/`body` transparentes. Se abre sin token, por lo que la URL es estable. Si el puerto 5173 estaba ocupado y la app usa otro, utiliza la URL exacta que muestra la app. El overlay requiere que la app esté abierta.
+
+## Lista automática y ediciones
+
+La lista efectiva se calcula como `(remota ∪ personalizados) − quitados`, normalizando los nombres con `trim().toLowerCase()`.
+
+Orden de resolución de la lista:
+
+1. **Remota:** se consulta `https://dbd.tricky.lol/api/characters` en segundo plano. La UI pinta de inmediato con la última lista guardada o la semilla y se actualiza sola si la API responde. Una respuesta inválida (menos de 20 killers) nunca reemplaza una lista válida.
+2. **Última lista guardada:** si la API falla o no hay red, se usa la última lista remota válida persistida en `state.json`.
+3. **Semilla:** si no hay lista guardada, se usa `data/killers.json`.
+
+Las ediciones (añadir/quitar/restaurar) se aplican sobre esa lista y se persisten en `state.json`.
+
+### Nota de bootstrap
+
+Si `data/killers.json` se escribió a mano, ejecuta `npm run fetch:killers` con conexión para regenerarla desde la fuente oficial. El script valida que haya al menos 20 killers y no toca el archivo si falla.
+
+## Instalador
+
+```bash
+npm run dist
+```
+
+Genera un instalador NSIS para Windows x64 en `release/` (por ejemplo `release/Ruleta DBD Setup 1.0.0.exe`). El instalador no está firmado, por lo que Windows SmartScreen puede mostrar un aviso; elige **Más información → Ejecutar de todas formas** si confías en el origen.

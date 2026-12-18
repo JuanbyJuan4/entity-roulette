@@ -4,11 +4,40 @@
   "private": true,
   "type": "module",
   "description": "Ruleta de killers de Dead by Daylight para streams",
+  "main": "dist-electron/main.mjs",
   "scripts": {
     "dev": "vite",
+    "build:node": "node scripts/build-node.mjs",
+    "build": "vite build && npm run build:node",
+    "start": "npm run build && electron .",
+    "dev:electron": "concurrently -k \"vite\" \"wait-on tcp:127.0.0.1:5173 && npm run build:node && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
+    "dist": "npm run build && electron-builder --win nsis",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "fetch:killers": "tsx scripts/fetch-killers.ts"
+  },
+  "build": {
+    "appId": "com.ruletadbd.app",
+    "productName": "Ruleta DBD",
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "data/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "directories": {
+      "output": "release"
+    }
   },
   "dependencies": {
     "react": "^19.0.0",
@@ -32,5 +61,8 @@
     "vite": "^6.0.5",
     "vitest": "^3.2.7",
     "wait-on": "^8.0.1"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
   }
 }
